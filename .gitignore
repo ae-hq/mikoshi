@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+
+# Build output
+/bin/
+dist/
+storybook-static/
+.astro/
+*.tsbuildinfo
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+
+# Editors and operating systems
+.DS_Store
+.idea/
+.vscode/
