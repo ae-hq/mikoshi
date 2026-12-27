@@ -114,7 +114,7 @@ takes a few minutes the first time, because it downloads and builds the tools.
 | `make test-web`        | Web and design system tests, including the accessibility of stories |
 | `make test-scripts`    | Tests of the checks themselves                                      |
 | `make build`           | The binary, the web app, Storybook, and the docs with their links   |
-| `make scan-secrets`    | Secrets in the Git history, with gitleaks                           |
+| `make scan-secrets`    | Secrets in the history of the current branch, with gitleaks         |
 | `make audit-go`        | Known vulnerabilities in Go code, with govulncheck                  |
 | `make audit-web`       | Known vulnerabilities in npm packages                               |
 

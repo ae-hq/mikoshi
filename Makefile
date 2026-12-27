@@ -100,8 +100,9 @@ build-docs:
 
 .PHONY: security scan-secrets audit-go audit-web
 security: scan-secrets audit-go audit-web ## Look for secrets and vulnerable dependencies
+# Without HEAD, gitleaks reads every fetched branch, so any branch could block develop.
 scan-secrets:
-	$(GITLEAKS) git --no-banner --redact --verbose
+	$(GITLEAKS) git --no-banner --redact --verbose --log-opts="--full-history HEAD"
 audit-go:
 	$(GOVULNCHECK) ./...
 audit-web:
