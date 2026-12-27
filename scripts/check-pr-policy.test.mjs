@@ -35,8 +35,12 @@ for (const file of [code, "cmd/mikoshi/main.go", "apps/web/src/App.tsx", "apps/w
 }
 
 test("accepts the label with a reason", () => {
-  const body = "Docs not needed because: internal rename only";
-  assert.equal(check({ files: [code], labels, body }), "");
+  for (const body of [
+    "Docs not needed because: internal rename only",
+    "<!-- one -->\nText\n<!-- two -->\nDocs not needed because: internal rename only",
+  ]) {
+    assert.equal(check({ files: [code], labels, body }), "");
+  }
 });
 
 test("rejects the label without a reason", () => {
@@ -45,6 +49,7 @@ test("rejects the label without a reason", () => {
     "Docs not needed because:",
     "<!-- Docs not needed because: hidden text -->",
     "<!<!-- a -->-- Docs not needed because: hidden text -->",
+    "<!-- never closed\nDocs not needed because: hidden text",
   ]) {
     assert.match(check({ files: [code], labels, body }), /needs a reason/);
   }

@@ -13,10 +13,10 @@ const isTest = (file) => /(_test\.go|\.test\.tsx?)$/.test(file);
 const isUserFacing = (file) =>
   /^(cmd|internal|apps\/web\/src)\/|^apps\/web\/index\.html$/.test(file) && !isTest(file);
 
-/** Repeats, because removing a comment can join the two halves of another one. */
+/** Keeps what GitHub shows. A comment that is never closed hides the rest. */
 function withoutComments(text) {
-  const result = text.replace(/<!--[\s\S]*?-->/g, "");
-  return result === text ? result : withoutComments(result);
+  const [start, ...rest] = text.split("<!--");
+  return start + rest.map((part) => part.split("-->").slice(1).join("-->")).join("");
 }
 
 export function checkPolicy({ title, body, labels, base, head, isFork, files }) {
