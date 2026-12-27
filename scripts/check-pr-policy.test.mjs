@@ -44,6 +44,7 @@ test("rejects the label without a reason", () => {
     "",
     "Docs not needed because:",
     "<!-- Docs not needed because: hidden text -->",
+    "<!<!-- a -->-- Docs not needed because: hidden text -->",
   ]) {
     assert.match(check({ files: [code], labels, body }), /needs a reason/);
   }

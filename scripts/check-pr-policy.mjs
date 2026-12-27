@@ -13,6 +13,12 @@ const isTest = (file) => /(_test\.go|\.test\.tsx?)$/.test(file);
 const isUserFacing = (file) =>
   /^(cmd|internal|apps\/web\/src)\/|^apps\/web\/index\.html$/.test(file) && !isTest(file);
 
+/** Repeats, because removing a comment can join the two halves of another one. */
+function withoutComments(text) {
+  const result = text.replace(/<!--[\s\S]*?-->/g, "");
+  return result === text ? result : withoutComments(result);
+}
+
 export function checkPolicy({ title, body, labels, base, head, isFork, files }) {
   const problems = [];
 
@@ -22,7 +28,7 @@ export function checkPolicy({ title, body, labels, base, head, isFork, files }) 
 
   const userFacing = files.filter(isUserFacing);
   if (userFacing.length > 0 && !files.some(isDocs)) {
-    const reason = REASON.exec(body.replace(/<!--[\s\S]*?-->/g, ""));
+    const reason = REASON.exec(withoutComments(body));
     if (!labels.includes(LABEL)) {
       problems.push(
         `These files can change what users see, but docs/ was not updated:\n  ${userFacing.join("\n  ")}\n` +

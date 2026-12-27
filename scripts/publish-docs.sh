@@ -25,7 +25,8 @@ git worktree add --quiet --detach "$worktree"
 # The other version may be published at the same time, so start again from the
 # latest state when the push is rejected.
 for _ in 1 2 3 4 5; do
-  if git fetch --quiet origin "$branch"; then
+  # Fetch from the worktree: each one has its own FETCH_HEAD.
+  if git -C "$worktree" fetch --quiet origin "$branch"; then
     git -C "$worktree" checkout --quiet --force --detach FETCH_HEAD
   else
     git -C "$worktree" checkout --quiet --orphan "$branch-new"
