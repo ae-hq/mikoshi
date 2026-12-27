@@ -5,7 +5,7 @@ import { afterEach, describe, expect, test } from "vitest";
 
 type StoryModule = { default: Meta } & Record<string, StoryFn | Meta>;
 
-const modules = import.meta.glob<StoryModule>("./components/**/*.stories.tsx", { eager: true });
+const modules = import.meta.glob<StoryModule>("./**/*.stories.tsx", { eager: true });
 
 afterEach(cleanup);
 

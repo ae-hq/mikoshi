@@ -5,7 +5,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./styles.css": "./src/styles.css"
+    "./styles.css": "./src/styles.css",
+    "./tokens.css": "./src/tokens.css",
+    "./fonts.css": "./src/fonts.css"
   },
   "scripts": {
     "storybook": "storybook dev --port 6006",
@@ -14,6 +16,8 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@fontsource-variable/geist-mono": "^6.0.0",
+    "@fontsource-variable/onest": "^6.0.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "radix-ui": "^1.10.0",
