@@ -67,4 +67,5 @@ The server listens on <http://localhost:8080> and the web app on
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The work of others is listed in the
+[third-party notices](THIRD_PARTY_NOTICES.md).

@@ -13,9 +13,10 @@ components together.
   brand green comes as a large flat area, never as a gradient or as body text.
 - **Heavy titles, plain text.** Titles use Parkinsans at its heaviest, set tight.
   Everything else uses Special Gothic.
-- **Drawn lines, no shadows.** Cards, fields and characters share the same 2 px
-  ink outline. Depth comes from the drawing.
-- **Three radii.** Controls use 12 px, cards 24 px and large panels 40 px.
+- **Drawn lines, no shadows.** Fields and outlined cards have a 2 px ink line,
+  close to the line of the characters. Depth comes from the drawing.
+- **Large radii.** Controls use 12 px, cards 24 px and large panels 40 px. Only
+  badges and code are tighter, at 8 px.
 - **Words can fall apart.** The home page is laid out like the folded card of a
   cassette: a name on the spine, and the same word scattered next to it.
 
@@ -27,6 +28,7 @@ it.
 - `AgentFigure` draws one, standing or running. `LoadingState` uses it.
 - `AgentCrowd` wraps a page and fills it with agents that run after the pointer.
   Give `data-obstacle` to the text and buttons inside, and they go around them.
+  Give `data-quiet` to an area they may cover for a moment, but not stay on.
 
 They are decorative, so screen readers skip them, and they stand still for people
 who ask their system for less motion. A logo here says which tool a character

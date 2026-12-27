@@ -1,6 +1,7 @@
 /**
- * Logo shapes, drawn on a 24 by 24 grid. They come from Lobe Icons (MIT) and are
- * trademarks of their owners, used here only to name the agents.
+ * Logo shapes, drawn on a 24 by 24 grid. They come from Lobe Icons
+ * (see THIRD_PARTY_NOTICES.md) and are trademarks of their owners, used here only
+ * to name the agents.
  */
 export const LOGOS = {
   claude:

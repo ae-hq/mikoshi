@@ -8,7 +8,7 @@ export function Scatter({ lines }: ScatterProps) {
   return (
     <p
       aria-hidden="true"
-      className="overflow-hidden text-scatter whitespace-pre uppercase select-none max-sm:max-h-24"
+      className="max-h-scatter overflow-hidden text-scatter whitespace-pre uppercase select-none max-sm:max-h-24"
     >
       {lines.join("\n")}
     </p>

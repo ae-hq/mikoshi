@@ -81,6 +81,7 @@
   --radius-full: 9999px;
 
   /* Layout */
+  --spacing-scatter: round(down, 32dvh, 1lh);
   --container-sm: 26rem;
   --container-lg: 34rem;
   --container-2xl: 42rem;

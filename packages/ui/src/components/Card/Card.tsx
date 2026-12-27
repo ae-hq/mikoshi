@@ -8,7 +8,8 @@ const cardVariants = cva("flex flex-col", {
     variant: {
       outline: "border-2 border-foreground bg-surface text-foreground",
       flat: "bg-tint text-foreground",
-      brand: "bg-brand text-brand-foreground",
+      /** Always light: the green is the same in both modes. */
+      brand: "bg-brand text-brand-foreground scheme-light",
     },
     size: {
       md: "gap-5 rounded-xl p-6",

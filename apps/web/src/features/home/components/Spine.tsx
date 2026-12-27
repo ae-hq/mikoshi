@@ -8,6 +8,7 @@ export function Spine({ title, notes }: SpineProps) {
   return (
     <div
       aria-hidden="true"
+      data-quiet=""
       className="flex shrink-0 uppercase select-none max-sm:flex-col sm:sticky sm:top-0 sm:h-dvh"
     >
       <div className="border-2 border-foreground p-2 text-sm max-sm:mx-4 max-sm:mt-4 sm:my-4 sm:border-l-0 sm:py-4">
