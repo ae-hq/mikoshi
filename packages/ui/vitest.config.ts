@@ -1,3 +1,4 @@
 import { defineConfig } from "vitest/config";
 
-export default defineConfig({ test: { environment: "jsdom" } });
+// css: the contrast test reads the tokens. Vitest empties CSS files by default.
+export default defineConfig({ test: { environment: "jsdom", css: true } });

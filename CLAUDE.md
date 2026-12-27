@@ -55,6 +55,8 @@ Run from the root. `make help` lists them all.
 - `apps/web/src/features/<feature>` holds `pages`, `components`, `hooks` and
   `api`. A feature never imports from another feature.
 - No abstraction before it has two real uses.
+- Follow the look described in `docs/src/content/docs/design-system.md`, and
+  check new components in both modes in the Overview story.
 
 ## Rules
 
