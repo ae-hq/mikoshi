@@ -5,7 +5,7 @@ export function HomePage() {
     <EmptyState
       titleAs="h1"
       title="Mikoshi"
-      description="This project is in early development. There is nothing to use here yet."
+      description="Something users can see changed. There is nothing to use here yet."
     />
   );
 }
