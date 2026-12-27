@@ -1,0 +1,15 @@
+FROM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
+WORKDIR /src
+COPY . .
+# "railway up" uploads files without the Git history, so the deployment writes
+# the commit to a .commit file. A local build can pass --build-arg COMMIT.
+ARG COMMIT=""
+RUN commit="${COMMIT:-$(cat .commit 2>/dev/null || echo unknown)}" && \
+  CGO_ENABLED=0 go build -trimpath \
+    -ldflags "-s -w -X github.com/madaagain/mikoshi/internal/version.commit=${commit}" \
+    -o /mikoshi ./cmd/mikoshi
+
+FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
+COPY --from=build /mikoshi /mikoshi
+ENTRYPOINT ["/mikoshi"]
+CMD ["serve"]
