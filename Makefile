@@ -1,0 +1,108 @@
+# Every command runs from the root. The CI runs these same targets.
+
+# Pinned here so that everyone and the CI use the same versions.
+GOLANGCI_LINT := go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
+GOVULNCHECK := go run golang.org/x/vuln/cmd/govulncheck@v1.11.0
+GITLEAKS := go run github.com/zricethezav/gitleaks/v8@v8.30.1
+ACTIONLINT := go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+
+COMMIT := $(shell git rev-parse HEAD 2>/dev/null)
+LDFLAGS := -X github.com/madaagain/mikoshi/internal/version.commit=$(COMMIT)
+
+DOCS_CHANNEL ?= next
+DOCS_BASE := $(if $(filter stable,$(DOCS_CHANNEL)),/mikoshi,/mikoshi/next)
+export DOCS_CHANNEL
+
+.PHONY: help
+help: ## Show this help
+	@awk -F ':.*## ' '/^[a-z-]+:.*## / { printf "  %-16s %s\n", $$1, $$2 }' Makefile
+
+.PHONY: install
+install: ## Install the dependencies
+	go mod download
+	pnpm install --frozen-lockfile
+
+##### Run #####
+
+.PHONY: dev dev-server dev-web
+dev: ## Run the server and the web app
+	@$(MAKE) -j2 dev-server dev-web
+dev-server:
+	@set -a; if [ -f .env ]; then . ./.env; fi; exec go run ./cmd/mikoshi serve
+dev-web:
+	@pnpm --filter @mikoshi/web dev
+
+.PHONY: storybook
+storybook: ## Browse the design system
+	pnpm --filter @mikoshi/ui storybook
+
+.PHONY: docs
+docs: ## Run the docs site
+	pnpm --filter @mikoshi/docs dev
+
+##### Change #####
+
+.PHONY: generate
+generate: ## Regenerate the files that come from the code
+	go run ./tools/docgen
+
+.PHONY: fmt
+fmt: ## Format everything
+	$(GOLANGCI_LINT) fmt
+	pnpm exec prettier --write .
+
+##### Check #####
+
+.PHONY: check
+check: check-generated lint test build security ## Run every check of the CI
+
+.PHONY: check-generated
+check-generated: generate ## Fail if a generated file is out of date
+	@status=$$(git status --porcelain -- .env.example docs/src/content/docs/reference); \
+	if [ -n "$$status" ]; then \
+		echo "Generated files are out of date. Run \"make generate\" and commit:"; \
+		echo "$$status"; git diff -- .env.example docs/src/content/docs/reference; exit 1; \
+	fi
+
+.PHONY: lint lint-go lint-web lint-ci
+lint: lint-go lint-web lint-ci ## Check format, style, types and dead code
+lint-go:
+	$(GOLANGCI_LINT) run
+lint-web:
+	pnpm exec prettier --check .
+	pnpm exec eslint --max-warnings 0 .
+	node scripts/check-frontend-structure.mjs
+	pnpm exec knip
+	pnpm exec jscpd apps packages
+	pnpm exec tsc
+	pnpm -r typecheck
+lint-ci:
+	$(ACTIONLINT)
+
+.PHONY: test test-go test-web test-scripts
+test: test-go test-web test-scripts ## Run every test
+test-go:
+	go test -race ./...
+test-web:
+	pnpm --filter @mikoshi/ui --filter @mikoshi/web test
+test-scripts:
+	node --test "scripts/*.test.mjs"
+
+.PHONY: build build-go build-web build-docs
+build: build-go build-web build-docs ## Build the binary, the web app, Storybook and the docs
+build-go:
+	go build -trimpath -ldflags "$(LDFLAGS)" -o bin/mikoshi ./cmd/mikoshi
+build-web:
+	pnpm --filter @mikoshi/ui --filter @mikoshi/web build
+build-docs:
+	pnpm --filter @mikoshi/docs build
+	node scripts/check-docs-build.mjs docs/dist $(DOCS_BASE)
+
+.PHONY: security scan-secrets audit-go audit-web
+security: scan-secrets audit-go audit-web ## Look for secrets and vulnerable dependencies
+scan-secrets:
+	$(GITLEAKS) git --no-banner --redact --verbose
+audit-go:
+	$(GOVULNCHECK) ./...
+audit-web:
+	pnpm audit
