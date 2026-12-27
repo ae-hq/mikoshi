@@ -1,6 +1,6 @@
 import { type Agent, LOGOS } from "./logos";
 
-export type FigureColors = { line: string; fill: string; side: string };
+export type FigureColors = { line: string; fill: string };
 
 export type Figure = {
   agent: Agent;
@@ -19,10 +19,12 @@ export type Figure = {
 
 type Point = readonly [x: number, y: number];
 
-const OUTLINE = 2.7;
-const HIP: Point = [0, -30];
-const SHOULDER: Point = [1, -51];
-const LOGO_SIZE = 23;
+const OUTLINE = 2.8;
+const HIP: Point = [0, -28];
+const SHOULDER: Point = [1, -43];
+/** The head is a thick coin, seen a little from the side. */
+const COIN = { width: 23, height: 25.5, depth: 9 };
+const LOGO_SIZE = 27;
 
 const mix = (still: number, running: number, amount: number) => still + (running - still) * amount;
 
@@ -39,21 +41,21 @@ function chain(start: Point, bones: readonly (readonly [length: number, angle: n
 }
 
 function leg(phase: number, stride: number, side: number) {
-  const thigh = mix(side * 0.13, 0.2 + 0.95 * Math.sin(phase), stride);
+  const thigh = mix(side * 0.2, 0.2 + 0.95 * Math.sin(phase), stride);
   const bend = mix(0.04, 0.25 + 1.25 * Math.max(0, Math.cos(phase) * 0.85 + 0.15), stride);
   const shin = thigh - bend;
   return chain(HIP, [
-    [14, thigh],
-    [13, shin],
-    [5.5, shin + 1.45],
+    [13, thigh],
+    [12, shin],
+    [6, shin + 1.4],
   ]);
 }
 
 function arm(phase: number, stride: number, side: number) {
-  const upper = mix(side * 0.42, -1.05 * Math.sin(phase), stride);
+  const upper = mix(side * 0.62, -1.1 * Math.sin(phase), stride);
   return chain(SHOULDER, [
-    [11, upper],
-    [10, upper + mix(0.1 - side * 0.3, 1.35, stride)],
+    [10, upper],
+    [9.5, upper + mix(0.1 - side * 0.35, 1.25, stride)],
   ]);
 }
 
@@ -64,7 +66,7 @@ function trace(ctx: CanvasRenderingContext2D, points: readonly Point[], width: n
     const next = points[index + 1];
     if (index === 0) ctx.moveTo(x, y);
     else if (next === undefined) ctx.lineTo(x, y);
-    else ctx.arcTo(x, y, next[0], next[1], 4);
+    else ctx.arcTo(x, y, next[0], next[1], 5);
   });
   ctx.stroke();
 }
@@ -75,11 +77,11 @@ function drawBody(
   colors: FigureColors,
 ) {
   const parts = {
-    farArm: { points: arm(phase + Math.PI, stride, 1), width: 8.5 },
-    farLeg: { points: leg(phase + Math.PI, stride, 1), width: 9.5 },
-    torso: { points: [SHOULDER, HIP], width: 17 },
-    nearLeg: { points: leg(phase, stride, -1), width: 9.5 },
-    nearArm: { points: arm(phase, stride, -1), width: 8.5 },
+    farArm: { points: arm(phase + Math.PI, stride, 1), width: 11 },
+    farLeg: { points: leg(phase + Math.PI, stride, 1), width: 12.5 },
+    torso: { points: [SHOULDER, HIP], width: 25 },
+    nearLeg: { points: leg(phase, stride, -1), width: 12.5 },
+    nearArm: { points: arm(phase, stride, -1), width: 11 },
   };
   const outline = ({ points, width }: { points: Point[]; width: number }) => {
     ctx.strokeStyle = colors.line;
@@ -103,37 +105,41 @@ function drawBody(
   fill(parts.nearArm);
 }
 
-/** A speech bubble with some thickness, and the logo of the agent on its face. */
+/** A coin with the logo of the agent on its face. */
 function drawHead(
   ctx: CanvasRenderingContext2D,
   { agent, facing }: Pick<Figure, "agent" | "facing">,
   colors: FigureColors,
 ) {
+  const { width, height, depth } = COIN;
   ctx.lineWidth = OUTLINE;
   ctx.strokeStyle = colors.line;
 
-  ctx.fillStyle = colors.side;
-  ctx.beginPath();
-  ctx.roundRect(-28, -20, 48, 38, 12);
-  ctx.fill();
-  ctx.stroke();
-
   ctx.fillStyle = colors.fill;
   ctx.beginPath();
-  ctx.moveTo(-10, 18);
-  ctx.lineTo(-14, 27);
-  ctx.quadraticCurveTo(-3, 26, 2, 18);
-  ctx.lineTo(9, 18);
-  ctx.arcTo(21, 18, 21, 6, 12);
-  ctx.arcTo(21, -20, 9, -20, 12);
-  ctx.arcTo(-21, -20, -21, -8, 12);
-  ctx.arcTo(-21, 18, -9, 18, 12);
+  ctx.moveTo(0, -height);
+  ctx.lineTo(-depth, -height);
+  ctx.ellipse(-depth, 0, width, height, 0, -Math.PI / 2, Math.PI / 2, true);
+  ctx.lineTo(0, height);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
 
+  ctx.beginPath();
+  for (let angle = -1; angle <= 1; angle += 0.4) {
+    const x = -Math.cos(angle) * width;
+    const y = Math.sin(angle) * height;
+    ctx.moveTo(x, y);
+    ctx.lineTo(x - depth, y);
+  }
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.ellipse(0, 0, width, height, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
   // The figure is mirrored to look left, but its logo is not.
-  ctx.translate(0, -1);
   ctx.scale((facing * LOGO_SIZE) / 24, LOGO_SIZE / 24);
   ctx.translate(-12, -12);
   ctx.fillStyle = colors.line;
@@ -152,15 +158,15 @@ export function drawFigure(ctx: CanvasRenderingContext2D, figure: Figure, colors
 
   ctx.fillStyle = colors.line;
   ctx.beginPath();
-  ctx.ellipse(0, 1, 17 - lift * 0.5, 4.5 - lift * 0.15, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 1, 23 - lift * 0.6, 6 - lift * 0.2, 0, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.translate(0, -lift);
   ctx.rotate(stride * 0.1);
   drawBody(ctx, figure, colors);
 
-  ctx.translate(2, -75);
-  ctx.rotate(-0.07 + stride * 0.05 * Math.sin(phase * 2));
+  ctx.translate(3, -75);
+  ctx.rotate(-0.12 + stride * 0.05 * Math.sin(phase * 2));
   drawHead(ctx, figure, colors);
   ctx.restore();
 }

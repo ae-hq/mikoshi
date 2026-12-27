@@ -25,7 +25,8 @@ export type Runner = Figure & {
   wait: number;
   /** Where a runner was going when it stopped, or null while it runs. */
   rested: Position | null;
-  /** The closest it got to its target, and for how long it has not got closer. */
+  /** Where it is going, the closest it got, and for how long it has not got closer. */
+  goal: Position;
   closest: number;
   stuck: number;
 };
@@ -46,10 +47,10 @@ const clamp = (value: number, low: number, high: number) => Math.max(low, Math.m
 /** The box to keep the feet out of, so that the whole figure avoids the obstacle. */
 function grow({ left, top, right, bottom }: Box, scale: number): Box {
   return {
-    left: left - 30 * scale,
+    left: left - 36 * scale,
     top: top - 8 * scale,
-    right: right + 30 * scale,
-    bottom: bottom + 104 * scale,
+    right: right + 36 * scale,
+    bottom: bottom + 109 * scale,
   };
 }
 
@@ -133,8 +134,8 @@ function findHome(
   const boxes = [...world.obstacles, ...world.quiet].map((box) => grow(box, scale));
   const isFree = (place: Position) =>
     !boxes.some((box) => isInside(place, box)) &&
-    taken.every((other) => distance(place, other) > 44 * scale);
-  const side = 34 * scale;
+    taken.every((other) => distance(place, other) > 50 * scale);
+  const side = 40 * scale;
   const pick = (x: number, depth: number) => ({
     x: side + x * (world.width - 2 * side),
     y: Math.max(110 * scale, world.height - (12 + random() * depth) * scale),
@@ -164,7 +165,7 @@ export function createCrowd(count: number, scale: number, world: World): Runner[
   const random = createRandom();
   const crowd = Array.from({ length: count }, (_, index): Runner => {
     const angle = index * GOLDEN_ANGLE;
-    const radius = (46 + 21 * Math.sqrt(index)) * scale;
+    const radius = (50 + 23 * Math.sqrt(index)) * scale;
     return {
       agent: AGENTS[index % AGENTS.length] ?? "claude",
       x: 0,
@@ -180,6 +181,7 @@ export function createCrowd(count: number, scale: number, world: World): Runner[
       reaction: 0.05 + random() * 0.4,
       wait: 0,
       rested: null,
+      goal: { x: 0, y: 0 },
       closest: Infinity,
       stuck: 0,
     };
@@ -212,8 +214,8 @@ function targetOf(runner: Runner, world: World): Position {
   const wanted =
     pointer === null ? runner.home : { x: pointer.x + runner.slot.x, y: pointer.y + runner.slot.y };
   const inWorld = {
-    x: clamp(wanted.x, 24 * runner.scale, width - 24 * runner.scale),
-    y: clamp(wanted.y, 100 * runner.scale, height - 8 * runner.scale),
+    x: clamp(wanted.x, 36 * runner.scale, width - 36 * runner.scale),
+    y: clamp(wanted.y, 108 * runner.scale, height - 8 * runner.scale),
   };
   return obstacles.reduce((point, box) => moveOut(point, grow(box, runner.scale), world), inWorld);
 }
@@ -230,6 +232,9 @@ function notice(runner: Runner, target: Position, seconds: number) {
 }
 
 function run(runner: Runner, target: Position, world: World, seconds: number) {
+  if (distance(runner.goal, target) > ARRIVED * runner.scale) {
+    Object.assign(runner, { goal: target, closest: Infinity, stuck: 0 });
+  }
   const left = distance(runner, target);
   if (left < runner.closest - ARRIVED * runner.scale) {
     runner.closest = left;
@@ -266,7 +271,7 @@ function keepApart(crowd: readonly Runner[], seconds: number) {
       const dx = other.x - one.x;
       const dy = (other.y - one.y) * DEPTH;
       const gap = Math.hypot(dx, dy);
-      const room = 40 * one.scale;
+      const room = 46 * one.scale;
       if (gap > 0 && gap < room) {
         const push = ((room - gap) / gap) * strength;
         one.x -= dx * push;

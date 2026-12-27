@@ -22,8 +22,7 @@ components together.
 
 ## Agents
 
-Each agent is a small character with a speech bubble for a head, and its logo on
-it.
+Each agent is a small round character with a coin for a head, and its logo on it.
 
 - `AgentFigure` draws one, standing or running. `LoadingState` uses it.
 - `AgentCrowd` wraps a page and fills it with agents that run after the pointer.

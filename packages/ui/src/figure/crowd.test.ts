@@ -90,3 +90,14 @@ test("leaves quiet areas free, and keeps the same homes for the same world", () 
   expect(homes().every(({ x }) => x > quiet.right)).toBe(true);
   expect(homes()).toEqual(homes());
 });
+
+test("keeps running when the pointer passes by and goes further", () => {
+  const crowd = createCrowd(12, SCALE, world);
+  settle(crowd, world);
+  for (let frame = 0; frame < 60; frame += 1) {
+    stepCrowd(crowd, { ...world, pointer: { x: 100 + frame * 17, y: 700 } }, 1 / 60);
+  }
+  play(crowd, { ...world, pointer: { x: 1100, y: 300 } });
+  play(crowd, { ...world, pointer: { x: 1100, y: 300 } });
+  expect(crowd.filter(({ x, y }) => Math.hypot(x - 1100, y - 300) > 260)).toEqual([]);
+});

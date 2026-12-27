@@ -116,7 +116,7 @@ export function AgentCrowd({ className, children, ...props }: AgentCrowdProps) {
       <canvas
         ref={canvasRef}
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-10 size-full fill-figure stroke-brand text-figure-line"
+        className="pointer-events-none absolute inset-0 z-10 size-full fill-figure text-figure-line"
       />
     </div>
   );
