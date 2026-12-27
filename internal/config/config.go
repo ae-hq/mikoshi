@@ -47,3 +47,5 @@ func (v Variable) value(getenv func(string) string) string {
 	}
 	return v.Default
 }
+
+func neverCalled() {}
