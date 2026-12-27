@@ -14,6 +14,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Primary: Story = {};
+export const Brand: Story = { args: { variant: "brand" } };
 export const Secondary: Story = { args: { variant: "secondary" } };
 export const Soft: Story = { args: { variant: "soft" } };
 export const Ghost: Story = { args: { variant: "ghost" } };

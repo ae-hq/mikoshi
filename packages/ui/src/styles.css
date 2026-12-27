@@ -3,10 +3,9 @@
 @import "./tokens.css";
 @source ".";
 
-/* The brand background: two lights over the current surface, with a grain. */
-@utility glow {
-  background-image: var(--grain), var(--glow);
-  background-blend-mode: soft-light, normal, normal, normal;
+/* Lines run from top to bottom, like the spine of a cassette. */
+@utility writing-vertical {
+  writing-mode: vertical-rl;
 }
 
 /* Follows the system by default. data-theme on any element forces one mode. */

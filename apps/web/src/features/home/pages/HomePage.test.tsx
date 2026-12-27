@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 
 import { HomePage } from "./HomePage";
 
-test("names the project in the page heading", () => {
+test("says what the project is for in the page heading", () => {
   render(<HomePage />);
-  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Mikoshi");
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Ask their agent, not them");
 });

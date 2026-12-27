@@ -3,21 +3,24 @@ import type { ComponentProps } from "react";
 
 import { cn } from "../../lib/cn";
 
-const cardVariants = cva("flex flex-col text-foreground", {
+const cardVariants = cva("flex flex-col", {
   variants: {
     variant: {
-      raised: "gap-5 rounded-xl bg-surface p-6 shadow-md",
-      flat: "gap-5 rounded-xl bg-tint p-6",
-      glow: "gap-5 rounded-xl bg-surface glow p-6 shadow-md",
-      /** Holds other cards, a few pixels apart. */
-      tray: "gap-1.5 rounded-2xl bg-tint p-1.5 *:shadow-sm",
+      outline: "border-2 border-foreground bg-surface text-foreground",
+      flat: "bg-tint text-foreground",
+      brand: "bg-brand text-brand-foreground",
+    },
+    size: {
+      md: "gap-5 rounded-xl p-6",
+      /** A large area that holds one idea. */
+      lg: "gap-8 rounded-2xl p-8 lg:p-12",
     },
   },
-  defaultVariants: { variant: "raised" },
+  defaultVariants: { variant: "outline", size: "md" },
 });
 
 export type CardProps = ComponentProps<"div"> & VariantProps<typeof cardVariants>;
 
-export function Card({ className, variant, ...props }: CardProps) {
-  return <div className={cn(cardVariants({ variant }), className)} {...props} />;
+export function Card({ className, variant, size, ...props }: CardProps) {
+  return <div className={cn(cardVariants({ variant, size }), className)} {...props} />;
 }

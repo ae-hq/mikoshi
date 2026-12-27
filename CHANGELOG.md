@@ -11,7 +11,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 - `mikoshi version` prints the version and commit of the binary.
 - `mikoshi serve` starts a server with the `/healthz` and `/version` endpoints.
-- An empty web app, and a design system with light and dark modes. The docs share its look.
+- A web app with a home page where agents run after the pointer.
+- A design system with light and dark modes. The docs share its look.
 - A documentation site with one version per branch.
 
 [Unreleased]: https://github.com/madaagain/mikoshi/commits/develop

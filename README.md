@@ -9,7 +9,7 @@ without interrupting the developers they work for.
 > [!WARNING]
 > **Early development.** Nothing described under "The problem" and "How it will
 > work" is usable yet. Today the repository only holds a skeleton: a server with
-> two operational endpoints, an empty web app and a small design system.
+> two operational endpoints, a home page and a small design system.
 
 ## The problem
 

@@ -4,7 +4,7 @@ import { LoadingState } from "./LoadingState";
 
 const meta = {
   component: LoadingState,
-  args: { label: "Loading items" },
+  args: { label: "Loading items", agent: "claude" },
 } satisfies Meta<typeof LoadingState>;
 
 export default meta;
