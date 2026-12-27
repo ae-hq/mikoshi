@@ -17,11 +17,15 @@ export function ErrorState({
 }: ErrorStateProps) {
   return (
     <div role="alert" className="flex flex-col items-center gap-2 p-8 text-center">
-      <Heading className="text-lg font-semibold text-danger">{title}</Heading>
+      <span
+        aria-hidden="true"
+        className="mb-3 grid size-12 place-items-center rounded-full bg-danger/12 before:size-2.5 before:rounded-full before:bg-danger"
+      />
+      <Heading className="text-lg font-semibold text-balance">{title}</Heading>
       {description !== undefined && (
-        <p className="max-w-lg text-sm text-muted-foreground">{description}</p>
+        <p className="max-w-sm text-sm text-balance text-muted-foreground">{description}</p>
       )}
-      {action}
+      {action !== undefined && <div className="pt-4">{action}</div>}
     </div>
   );
 }

@@ -3,15 +3,17 @@ import type { ComponentProps } from "react";
 
 import { cn } from "../../lib/cn";
 
-const cardVariants = cva("flex flex-col gap-4 rounded-lg p-6 text-foreground", {
+const cardVariants = cva("flex flex-col text-foreground", {
   variants: {
     variant: {
-      outlined: "border border-border bg-surface",
-      elevated: "border border-border bg-surface shadow-sm",
-      muted: "bg-muted",
+      raised: "gap-5 rounded-xl bg-surface p-6 shadow-md",
+      flat: "gap-5 rounded-xl bg-tint p-6",
+      glow: "gap-5 rounded-xl bg-surface glow p-6 shadow-md",
+      /** Holds other cards, a few pixels apart. */
+      tray: "gap-1.5 rounded-2xl bg-tint p-1.5 *:shadow-sm",
     },
   },
-  defaultVariants: { variant: "outlined" },
+  defaultVariants: { variant: "raised" },
 });
 
 export type CardProps = ComponentProps<"div"> & VariantProps<typeof cardVariants>;

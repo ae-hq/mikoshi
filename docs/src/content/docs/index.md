@@ -16,6 +16,7 @@ app.
 
 - [Run from source](./getting-started/) builds and starts what exists today.
 - [Planned design](./design/) explains what is being built.
+- [Design system](./design-system/) shows how the interface is made.
 - The [CLI](./reference/cli/), [HTTP API](./reference/api/) and
   [environment variables](./reference/environment/) references are generated
   from the code.
