@@ -12,6 +12,7 @@ func TestLoad(t *testing.T) {
 		"custom":       {port: "3000", want: 3000},
 		"highest port": {port: "65535", want: 65535},
 		"zero":         {port: "0", wantErr: true},
+		"negative":     {port: "-1", wantErr: true},
 		"too high":     {port: "65536", wantErr: true},
 		"not a number": {port: "http", wantErr: true},
 	}
