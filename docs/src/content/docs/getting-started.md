@@ -22,8 +22,9 @@ make install
 make dev
 ```
 
-`make dev` starts the server on <http://localhost:8080> and the web app on
-<http://localhost:5173>. Stop both with Ctrl+C.
+`make dev` starts the server on <http://localhost:8080>, the web app on
+<http://localhost:5173> and these docs on <http://localhost:5173/docs/>. Stop
+them all with Ctrl+C.
 
 To check that the server answers, run this in another terminal:
 
@@ -45,5 +46,8 @@ cp .env.example .env
 
 ```sh
 make build
-./bin/mikoshi version
+./bin/mikoshi serve
 ```
+
+The binary contains the docs, on <http://localhost:8080/docs/>. A binary built
+with `go build` alone does not. The web app is not part of it yet.

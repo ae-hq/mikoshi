@@ -9,10 +9,6 @@ ACTIONLINT := go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
 COMMIT := $(shell git rev-parse HEAD 2>/dev/null)
 LDFLAGS := -X github.com/madaagain/mikoshi/internal/version.commit=$(COMMIT)
 
-DOCS_CHANNEL ?= next
-DOCS_BASE := $(if $(filter stable,$(DOCS_CHANNEL)),/mikoshi,/mikoshi/next)
-export DOCS_CHANNEL
-
 .PHONY: help
 help: ## Show this help
 	@awk -F ':.*## ' '/^[a-z-]+:.*## / { printf "  %-16s %s\n", $$1, $$2 }' Makefile
@@ -24,9 +20,9 @@ install: ## Install the dependencies
 
 ##### Run #####
 
-.PHONY: dev dev-server dev-web
-dev: ## Run the server and the web app
-	@$(MAKE) -j2 dev-server dev-web
+.PHONY: dev dev-server dev-web docs
+dev: ## Run the server, the web app and the docs
+	@$(MAKE) -j3 dev-server dev-web docs
 dev-server:
 	@set -a; if [ -f .env ]; then . ./.env; fi; exec go run ./cmd/mikoshi serve
 dev-web:
@@ -36,9 +32,8 @@ dev-web:
 storybook: ## Browse the design system
 	pnpm --filter @mikoshi/ui storybook
 
-.PHONY: docs
-docs: ## Run the docs site
-	pnpm --filter @mikoshi/docs dev
+docs: ## Run the docs site only
+	@pnpm --filter @mikoshi/docs dev
 
 ##### Change #####
 
@@ -54,14 +49,15 @@ fmt: ## Format everything
 ##### Check #####
 
 .PHONY: check
-check: check-generated lint test build security ## Run every check of the CI
+check: check-generated lint test build-go build-web build-docs security ## Run every check of the CI
 
+GENERATED := .env.example docs/src/content/docs/reference docs/src/content/docs/contributing/index.md
 .PHONY: check-generated
 check-generated: generate ## Fail if a generated file is out of date
-	@status=$$(git status --porcelain -- .env.example docs/src/content/docs/reference); \
+	@status=$$(git status --porcelain -- $(GENERATED)); \
 	if [ -n "$$status" ]; then \
 		echo "Generated files are out of date. Run \"make generate\" and commit:"; \
-		echo "$$status"; git diff -- .env.example docs/src/content/docs/reference; exit 1; \
+		echo "$$status"; git diff -- $(GENERATED); exit 1; \
 	fi
 
 .PHONY: lint lint-go lint-web lint-ci
@@ -89,14 +85,17 @@ test-scripts:
 	node --test "scripts/*.test.mjs"
 
 .PHONY: build build-go build-web build-docs
-build: build-go build-web build-docs ## Build the binary, the web app, Storybook and the docs
+build: build-web build-docs ## Build the web app, Storybook, the docs, and the binary with the docs inside
+	find internal/docs/site -mindepth 1 ! -name .gitkeep -delete
+	cp -R docs/dist/. internal/docs/site/
+	@$(MAKE) build-go
 build-go:
 	go build -trimpath -ldflags "$(LDFLAGS)" -o bin/mikoshi ./cmd/mikoshi
 build-web:
 	pnpm --filter @mikoshi/ui --filter @mikoshi/web build
 build-docs:
 	pnpm --filter @mikoshi/docs build
-	node scripts/check-docs-build.mjs docs/dist $(DOCS_BASE)
+	node scripts/check-docs-build.mjs docs/dist /docs
 
 .PHONY: security scan-secrets audit-go audit-web
 security: scan-secrets audit-go audit-web ## Look for secrets and vulnerable dependencies

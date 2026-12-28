@@ -1,14 +1,13 @@
 ---
 import Default from "@astrojs/starlight/components/Footer.astro";
 
-import { branch, commit, otherChannel, repository, version } from "../../site.mjs";
+import { commit, repository, version } from "../../site.mjs";
 ---
 
 <Default />
 <p class="build">
-  Version {version} from <code>{branch}</code>, commit
+  Version {version} from commit
   <a href={`${repository}/commit/${commit}`}><code>{commit.slice(0, 7)}</code></a>.
-  <a href={`${otherChannel.base}/`}>Read the docs of <code>{otherChannel.branch}</code></a>.
 </p>
 
 <style>

@@ -1,6 +1,6 @@
 // Package server is the central Mikoshi server.
 //
-// It only exposes operational endpoints for now. The API, the WebSocket
+// It only exposes operational endpoints and the docs for now. The API, the WebSocket
 // connection and the database access will live here.
 package server
 
@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/madaagain/mikoshi/internal/docs"
 	"github.com/madaagain/mikoshi/internal/version"
 )
 
@@ -54,12 +55,13 @@ type health struct {
 	Status string `json:"status"`
 }
 
-// Handler serves every endpoint listed in Routes.
+// Handler serves every endpoint listed in Routes, and the docs site.
 func Handler() http.Handler {
 	mux := http.NewServeMux()
 	for _, route := range Routes() {
 		mux.HandleFunc(route.Method+" "+route.Path, route.handler)
 	}
+	mux.Handle(http.MethodGet+" "+docs.Prefix+"/", docs.Handler())
 	return mux
 }
 

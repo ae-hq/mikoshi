@@ -41,6 +41,14 @@ func TestVersionMatchesTheBuild(t *testing.T) {
 	}
 }
 
+func TestDocsAreServedUnderTheirPrefix(t *testing.T) {
+	response := httptest.NewRecorder()
+	Handler().ServeHTTP(response, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/docs", nil))
+	if got := response.Header().Get("Location"); got != "/docs/" {
+		t.Errorf("/docs redirects to %q, want /docs/", got)
+	}
+}
+
 func TestServeStopsWhenTheContextIsCanceled(t *testing.T) {
 	var listenConfig net.ListenConfig
 	listener, err := listenConfig.Listen(t.Context(), "tcp", "127.0.0.1:0")
