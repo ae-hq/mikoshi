@@ -54,7 +54,8 @@ make dev
 ```
 
 The web app is on <http://localhost:5173>, the docs on
-<http://localhost:4321/docs/> and the server on <http://localhost:8080>. Run `make help` to see every command.
+<http://localhost:4321/docs/> and the server on <http://localhost:8080>. Run
+`make help` to see every command.
 
 ## Learn more
 

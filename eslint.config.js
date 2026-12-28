@@ -66,7 +66,7 @@ const genericUiPackages = {
 };
 
 export default defineConfig(
-  globalIgnores(["**/dist/", "**/storybook-static/", "**/.astro/", "docs/"]),
+  globalIgnores(["internal/docs/site", "**/dist/", "**/storybook-static/", "**/.astro/", "docs/"]),
   js.configs.recommended,
   { files: ["**/*.{js,mjs}"], languageOptions: { globals: globals.node } },
   {
