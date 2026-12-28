@@ -38,11 +38,11 @@ func main() {
 		log.Fatal(err)
 	}
 	files := map[string]string{
-		contributingPage: contributing(string(guide)),
+		contributingPage:                              contributing(string(guide)),
 		filepath.Join(referenceDir, "cli.md"):         cliPage(cli.Commands()),
 		filepath.Join(referenceDir, "api.md"):         api,
 		filepath.Join(referenceDir, "environment.md"): environmentPage(config.Variables()),
-		".env.example": envExample(config.Variables()),
+		".env.example":                                envExample(config.Variables()),
 	}
 	for path, content := range files {
 		if err := os.WriteFile(path, []byte(content), filePerm); err != nil {

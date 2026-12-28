@@ -4,7 +4,6 @@ package docs
 
 import (
 	"embed"
-	"io"
 	"io/fs"
 	"net/http"
 	"strings"
@@ -62,5 +61,5 @@ func notFound(w http.ResponseWriter, site fs.FS) {
 	w.Header().Set("Cache-Control", "no-cache")
 	w.WriteHeader(http.StatusNotFound)
 	// The status line is already sent, so a failed write cannot be reported.
-	_, _ = io.WriteString(w, string(page))
+	_, _ = w.Write(page)
 }
