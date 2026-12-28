@@ -24,10 +24,9 @@ make install
 make dev
 ```
 
-The server runs on <http://localhost:8080> and the web app on
-<http://localhost:5173>. `make storybook` opens the design system on
-<http://localhost:6006>, and `make docs` runs the docs site on
-<http://localhost:4321/mikoshi/next/>.
+The server runs on <http://localhost:8080>, the web app on
+<http://localhost:5173> and the docs on <http://localhost:4321/docs/>.
+`make storybook` opens the design system on <http://localhost:6006>.
 
 ## Find your way around
 
@@ -41,7 +40,8 @@ The server runs on <http://localhost:8080> and the web app on
 | `internal/config`   | Environment variables                                       |
 | `apps/web`          | Web app, organized by feature                               |
 | `packages/ui`       | Design system                                               |
-| `docs`              | Documentation site                                          |
+| `docs`              | Documentation site, and guides for maintainers              |
+| `internal/docs`     | Serves the documentation site at `/docs`                    |
 | `scripts`, `tools`  | Checks used by the CI, and the docs generator               |
 
 ## Pick an issue or propose an idea
@@ -70,7 +70,7 @@ git switch -c fix/reconnect-delay
 ```
 
 Only maintainers merge `develop` into `main`, to
-[make a release](https://madaagain.github.io/mikoshi/next/maintainers/releasing/).
+[make a release](docs/maintainers/releasing.md).
 
 ## Write commits
 
@@ -164,6 +164,8 @@ without one in the docs. Tests do not count.
 - Commands, endpoints and environment variables are documented from the code.
   Edit `internal/cli`, `internal/server` or `internal/config`, run
   `make generate`, and commit the result.
+- This guide is also a page of the docs. After editing `CONTRIBUTING.md`, run
+  `make generate` too.
 - Write every other page by hand. Describe only what works today.
 - If users cannot see any difference, say why in the pull request, on the line
   `Docs not needed because:`. A maintainer then adds the `docs-not-needed` label.

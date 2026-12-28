@@ -26,9 +26,7 @@ export function checkDocs(dist, base) {
     const pageUrl = new URL(`${base}/${file.replace(/index\.html$/, "")}`, ORIGIN);
     for (const [, href] of html.matchAll(/<a\s[^>]*?href="([^"]+)"/g)) {
       const url = new URL(href.replaceAll("&amp;", "&"), pageUrl);
-      const isInternal = url.origin === ORIGIN;
-      const isOtherVersion = [`/mikoshi/`, `/mikoshi/next/`].includes(url.pathname);
-      if (!isInternal || (isOtherVersion && url.pathname !== `${base}/`)) continue;
+      if (url.origin !== ORIGIN) continue;
       const problem = brokenLink(url);
       if (problem) problems.push(`${file}: ${href} ${problem}`);
     }
@@ -36,7 +34,7 @@ export function checkDocs(dist, base) {
   return problems;
 
   function brokenLink(url) {
-    if (!url.pathname.startsWith(`${base}/`)) return "leaves this version of the docs";
+    if (!url.pathname.startsWith(`${base}/`)) return "leaves the docs";
     let target = decodeURIComponent(url.pathname.slice(base.length + 1));
     const absolute = path.join(dist, target);
     if (existsSync(absolute) && statSync(absolute).isDirectory()) {

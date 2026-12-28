@@ -16,12 +16,12 @@ function check(t, pages) {
     mkdirSync(path.join(dist, path.dirname(file)), { recursive: true });
     writeFileSync(path.join(dist, file), html);
   }
-  return checkDocs(dist, "/mikoshi/next").join("\n");
+  return checkDocs(dist, "/docs").join("\n");
 }
 
 test("accepts valid pages and links", (t) => {
   const problems = check(t, {
-    "index.html": `<a href="guide/#start">x</a><a href="/mikoshi/">stable</a>${footer}`,
+    "index.html": `<a href="guide/#start">x</a><a href="/docs/">home</a>${footer}`,
     "guide/index.html": `<h2 id="start"></h2><a href="../">home</a>${footer}`,
   });
   assert.equal(problems, "");
@@ -39,7 +39,7 @@ test("rejects broken links and anchors", (t) => {
   });
   assert.match(problems, /nope\/ does not exist/);
   assert.match(problems, /#nope points to a missing anchor/);
-  assert.match(problems, /\/other\/ leaves this version/);
+  assert.match(problems, /\/other\/ leaves the docs/);
 });
 
 test("rejects an empty build", (t) => {

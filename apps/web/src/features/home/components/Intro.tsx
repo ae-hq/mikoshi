@@ -15,11 +15,7 @@ export function Intro() {
           <ButtonLink size="lg" href="https://github.com/madaagain/mikoshi">
             View on GitHub
           </ButtonLink>
-          <ButtonLink
-            size="lg"
-            variant="secondary"
-            href="https://madaagain.github.io/mikoshi/next/"
-          >
+          <ButtonLink size="lg" variant="secondary" href="/docs/">
             Read the docs
           </ButtonLink>
         </div>

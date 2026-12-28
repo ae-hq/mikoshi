@@ -9,7 +9,7 @@ program in one binary, React web app. Early development: read
 Run from the root. `make help` lists them all.
 
 - `make install`: install the dependencies
-- `make dev`: run the server (8080) and the web app (5173)
+- `make dev`: run the server (8080), the web app (5173) and the docs (4321)
 - `make storybook`: browse the design system
 - `make generate`: regenerate the reference docs and `.env.example`
 - `make fmt`: format everything
@@ -22,7 +22,8 @@ Run from the root. `make help` lists them all.
   program, and the messages they share
 - `internal/cli`, `internal/config`, `internal/version`: commands, environment
   variables, version
-- `apps/web`: web app. `packages/ui`: design system. `docs`: docs site.
+- `apps/web`: web app. `packages/ui`: design system. `docs`: docs site, which
+  `internal/docs` serves at `/docs`.
 
 ## Branches
 
@@ -38,7 +39,8 @@ Run from the root. `make help` lists them all.
 - A change that users can see updates `docs/` in the same pull request.
 - Commands, endpoints and environment variables are declared in
   `internal/cli`, `internal/server` and `internal/config`. Run `make generate`
-  after changing them. Never edit the generated files.
+  after changing them, or after changing `CONTRIBUTING.md`, which is also a page
+  of the docs. Never edit the generated files.
 - Never describe a planned feature as if it existed.
 
 ## Front-end
@@ -55,7 +57,7 @@ Run from the root. `make help` lists them all.
 - `apps/web/src/features/<feature>` holds `pages`, `components`, `hooks` and
   `api`. A feature never imports from another feature.
 - No abstraction before it has two real uses.
-- Follow the look described in `docs/src/content/docs/design-system.md`, and
+- Follow the look described in `docs/src/content/docs/contributing/design-system.md`, and
   check new components in both modes in the Overview story.
 
 ## Rules

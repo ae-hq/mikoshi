@@ -29,14 +29,14 @@ Claude Code comes first, then Codex.
 
 ## Parts
 
-| Part                | Folder              | State                     |
-| ------------------- | ------------------- | ------------------------- |
-| Server              | `internal/server`   | Two operational endpoints |
-| Local program       | `internal/agent`    | Empty package             |
-| Shared messages     | `internal/protocol` | Empty package             |
-| Web app             | `apps/web`          | One static page           |
-| Design system       | `packages/ui`       | First components          |
-| Database (Postgres) | not created         | Planned                   |
+| Part                | Folder              | State                       |
+| ------------------- | ------------------- | --------------------------- |
+| Server              | `internal/server`   | Operational endpoints, docs |
+| Local program       | `internal/agent`    | Empty package               |
+| Shared messages     | `internal/protocol` | Empty package               |
+| Web app             | `apps/web`          | One static page             |
+| Design system       | `packages/ui`       | First components            |
+| Database (Postgres) | not created         | Planned                     |
 
 The server and the local program ship as one binary, which will also contain the
 web app.
