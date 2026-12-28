@@ -9,7 +9,7 @@ program in one binary, React web app. Early development: read
 Run from the root. `make help` lists them all.
 
 - `make install`: install the dependencies
-- `make dev`: run the server (8080), the web app (5173) and the docs (5173/docs/)
+- `make dev`: run the server (8080), the web app (5173) and the docs (4321)
 - `make storybook`: browse the design system
 - `make generate`: regenerate the reference docs and `.env.example`
 - `make fmt`: format everything

@@ -23,7 +23,7 @@ make dev
 ```
 
 `make dev` starts the server on <http://localhost:8080>, the web app on
-<http://localhost:5173> and these docs on <http://localhost:5173/docs/>. Stop
+<http://localhost:5173> and these docs on <http://localhost:4321/docs/>. Stop
 them all with Ctrl+C.
 
 To check that the server answers, run this in another terminal:

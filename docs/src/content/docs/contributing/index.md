@@ -31,7 +31,7 @@ make dev
 ```
 
 The server runs on <http://localhost:8080>, the web app on
-<http://localhost:5173> and the docs on <http://localhost:5173/docs/>.
+<http://localhost:5173> and the docs on <http://localhost:4321/docs/>.
 `make storybook` opens the design system on <http://localhost:6006>.
 
 ## Find your way around
