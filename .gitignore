@@ -7,6 +7,8 @@ dist/
 storybook-static/
 .astro/
 *.tsbuildinfo
+/internal/docs/site/*
+!/internal/docs/site/.gitkeep
 
 # Local configuration and secrets
 .env

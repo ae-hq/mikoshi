@@ -53,13 +53,14 @@ make install
 make dev
 ```
 
-The server listens on <http://localhost:8080> and the web app on
-<http://localhost:5173>. Run `make help` to see every command.
+The web app is on <http://localhost:5173>, the docs on
+<http://localhost:4321/docs/> and the server on <http://localhost:8080>. Run
+`make help` to see every command.
 
 ## Learn more
 
-- [Documentation](https://madaagain.github.io/mikoshi/), and
-  [the version for develop](https://madaagain.github.io/mikoshi/next/)
+- [Documentation](docs/src/content/docs/index.md), which every Mikoshi server
+  serves at `/docs`
 - [Roadmap](https://github.com/madaagain/mikoshi/milestones)
 - [Contributing](CONTRIBUTING.md)
 - [Report a vulnerability](SECURITY.md)

@@ -1,5 +1,5 @@
 // Command docgen writes the files that are generated from the code: the
-// reference pages of the docs and .env.example. Run it with "make generate".
+// reference pages of the docs, their contributing guide and .env.example. Run it with "make generate".
 package main
 
 import (
@@ -8,6 +8,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/madaagain/mikoshi/internal/cli"
@@ -16,8 +17,15 @@ import (
 )
 
 const (
-	referenceDir = "docs/src/content/docs/reference"
-	filePerm     = 0o600
+	referenceDir     = "docs/src/content/docs/reference"
+	contributingPage = "docs/src/content/docs/contributing/index.md"
+	repository       = "https://github.com/madaagain/mikoshi"
+	filePerm         = 0o600
+)
+
+var (
+	title        = regexp.MustCompile(`\A# .*\n+`)
+	relativeLink = regexp.MustCompile(`\]\(([\w/.-]+)\)`)
 )
 
 func main() {
@@ -25,11 +33,16 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	guide, err := os.ReadFile("CONTRIBUTING.md")
+	if err != nil {
+		log.Fatal(err)
+	}
 	files := map[string]string{
+		contributingPage:                              contributing(string(guide)),
 		filepath.Join(referenceDir, "cli.md"):         cliPage(cli.Commands()),
 		filepath.Join(referenceDir, "api.md"):         api,
 		filepath.Join(referenceDir, "environment.md"): environmentPage(config.Variables()),
-		".env.example": envExample(config.Variables()),
+		".env.example":                                envExample(config.Variables()),
 	}
 	for path, content := range files {
 		if err := os.WriteFile(path, []byte(content), filePerm); err != nil {
@@ -42,6 +55,17 @@ func header(title, description, source string) string {
 	return fmt.Sprintf("---\ntitle: %s\ndescription: %s\neditUrl: false\n---\n\n"+
 		"<!-- Generated from %s by \"make generate\". Do not edit. -->\n",
 		title, description, source)
+}
+
+// contributing turns the guide that GitHub shows into a page of the docs, where
+// the links to other files of the repository have to be absolute.
+func contributing(guide string) string {
+	body := title.ReplaceAllLiteralString(guide, "")
+	body = relativeLink.ReplaceAllString(body, "]("+repository+"/blob/develop/$1)")
+	return "---\ntitle: Contributing guide\n" +
+		"description: From a fresh clone to a merged pull request.\n" +
+		"editUrl: " + repository + "/edit/develop/CONTRIBUTING.md\n---\n\n" +
+		"<!-- Generated from CONTRIBUTING.md by \"make generate\". Do not edit. -->\n\n" + body
 }
 
 func cliPage(commands []cli.Command) string {

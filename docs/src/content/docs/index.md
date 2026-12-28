@@ -16,15 +16,16 @@ app.
 
 - [Run from source](./getting-started/) builds and starts what exists today.
 - [Planned design](./design/) explains what is being built.
-- [Design system](./design-system/) shows how the interface is made.
 - The [CLI](./reference/cli/), [HTTP API](./reference/api/) and
   [environment variables](./reference/environment/) references are generated
   from the code.
+- The [contributing guide](./contributing/) takes you from a fresh clone to a
+  merged pull request.
 - The [roadmap](https://github.com/madaagain/mikoshi/milestones) lists the work
   left before each milestone.
 
-## Two versions of these docs
+## The docs of your server
 
-The docs at the root describe the `main` branch, which is production. The docs
-under `/next` describe the `develop` branch, which is staging. The bottom of
-every page shows the version and commit it was built from.
+Every Mikoshi server built with `make build` or with the Dockerfile serves these
+docs at `/docs`. They always describe the version that server runs. The bottom
+of every page shows its version and commit.

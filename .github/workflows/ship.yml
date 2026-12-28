@@ -1,7 +1,7 @@
 name: Ship
 
-# Called by the CI after a merge, once every check passed and the docs of the
-# same commit are built. The order matters: app, docs, then comparison.
+# Called by the CI after a merge, once every check passed. The docs are part of
+# the app, so broken docs block the deployment and both always go out together.
 on:
   workflow_call:
 
@@ -16,13 +16,10 @@ defaults:
   run:
     shell: bash
 
-env:
-  DOCS_VERSION_URL: https://madaagain.github.io/mikoshi/${{ github.ref_name == 'main' && '' || 'next/' }}version.json
-
 jobs:
   deploy:
     name: Deploy the app
-    # Disabled until Railway is connected. See docs, "Railway setup".
+    # Disabled until Railway is connected. See docs/maintainers/railway.md.
     if: vars.RAILWAY_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -41,53 +38,7 @@ jobs:
         run: |
           echo "$GITHUB_SHA" > .commit
           npx --yes @railway/cli@5.91.2 up --ci --service mikoshi
-      - name: Wait until the app runs this commit
+      - name: Check that the app and its docs come from this commit
         env:
           APP_URL: ${{ vars.APP_URL }}
-        run: node scripts/verify-deployment.mjs "$GITHUB_SHA" "$APP_URL/version"
-
-  publish-docs:
-    name: Publish the docs
-    needs: deploy
-    if: ${{ !cancelled() && needs.deploy.result != 'failure' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: docs
-          path: docs/dist
-      - name: Publish to GitHub Pages
-        env:
-          CHANNEL: ${{ github.ref_name == 'main' && 'stable' || 'next' }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          scripts/publish-docs.sh docs/dist "$CHANNEL" "$GITHUB_SHA"
-
-  verify:
-    name: Compare the docs and the app
-    needs: [deploy, publish-docs]
-    if: ${{ !cancelled() && needs.publish-docs.result == 'success' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    environment:
-      name: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
-      deployment: false
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Check that the online docs come from this commit
-        if: needs.deploy.result == 'skipped'
-        run: node scripts/verify-deployment.mjs "$GITHUB_SHA" "$DOCS_VERSION_URL"
-      - name: Check that the online docs and the app come from this commit
-        if: needs.deploy.result == 'success'
-        env:
-          APP_URL: ${{ vars.APP_URL }}
-        run: node scripts/verify-deployment.mjs "$GITHUB_SHA" "$DOCS_VERSION_URL" "$APP_URL/version"
+        run: node scripts/verify-deployment.mjs "$GITHUB_SHA" "$APP_URL/version" "$APP_URL/docs/version.json"

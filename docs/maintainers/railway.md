@@ -1,9 +1,4 @@
----
-title: Railway setup
-description: How to connect staging and production, and enable deployments.
-sidebar:
-  order: 2
----
+# Railway setup
 
 The deployment steps are ready in the CI but disabled. Railway is a paid
 service, so a maintainer has to create the project.
@@ -27,10 +22,11 @@ You need the [Railway CLI](https://docs.railway.com/cli).
    railway config apply
    ```
 
-4. In each environment, open the service settings and generate a public domain.
+4. In each environment, open the service settings and generate a public domain,
+   or add your own. The docs are at `/docs` on that domain.
 
 Do not connect the service to the GitHub repository. Railway would then deploy
-on every push, without waiting for the docs.
+on every push, without waiting for the checks.
 
 ## Connect GitHub
 

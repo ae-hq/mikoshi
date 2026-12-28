@@ -12,7 +12,7 @@ export function HomePage() {
         action={
           <>
             <ButtonLink href="https://github.com/madaagain/mikoshi">View on GitHub</ButtonLink>
-            <ButtonLink variant="secondary" href="https://madaagain.github.io/mikoshi/next/">
+            <ButtonLink variant="secondary" href="/docs/">
               Read the docs
             </ButtonLink>
           </>

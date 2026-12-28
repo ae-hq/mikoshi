@@ -16,10 +16,6 @@ defaults:
   run:
     shell: bash
 
-env:
-  # The docs of main are published at the root, those of develop under /next.
-  DOCS_CHANNEL: ${{ (github.base_ref || github.ref_name) == 'main' && 'stable' || 'next' }}
-
 jobs:
   go:
     name: Go
@@ -97,12 +93,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Build and check the docs
         run: make build-docs
-      # Published as is after a merge, so what goes online is what was checked.
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: docs
-          path: docs/dist
-          retention-days: 7
 
   image:
     name: Server image
@@ -119,7 +109,7 @@ jobs:
           echo "$GITHUB_SHA" > .commit
           docker build --tag mikoshi .
           docker run --detach --publish 8080:8080 mikoshi
-          node scripts/verify-deployment.mjs "$GITHUB_SHA" http://localhost:8080/version
+          node scripts/verify-deployment.mjs "$GITHUB_SHA" http://localhost:8080/version http://localhost:8080/docs/version.json
 
   security:
     name: Secrets and workflows
@@ -164,6 +154,6 @@ jobs:
     if: github.event_name == 'push'
     needs: passed
     permissions:
-      contents: write # to publish the docs to the gh-pages branch
+      contents: read
     uses: ./.github/workflows/ship.yml
     secrets: inherit
