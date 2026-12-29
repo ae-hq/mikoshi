@@ -23,6 +23,17 @@ const (
 
 	// MaxSize is the size in bytes of the largest message, once encoded.
 	MaxSize = 256 * 1024
+
+	// ConnectPath is where the server accepts the connections of machines.
+	ConnectPath = "/api/connect"
+)
+
+// These codes close a WebSocket. The codes from 4000 are free for applications,
+// and these follow the HTTP ones.
+const (
+	CloseRevoked            = 4401
+	CloseReplaced           = 4409
+	CloseUnsupportedVersion = 4426
 )
 
 // Message is what one side sends to the other.

@@ -22,6 +22,7 @@ import (
 
 	"github.com/coder/websocket"
 
+	"github.com/madaagain/mikoshi/internal/memorynet"
 	"github.com/madaagain/mikoshi/internal/protocol"
 	"github.com/madaagain/mikoshi/internal/server/database/store"
 )
@@ -140,9 +141,9 @@ type singleBytes struct{ io.Reader }
 
 func (s singleBytes) Read(p []byte) (int, error) { return s.Reader.Read(p[:1]) }
 
-func pipe(t *testing.T, listener *memoryListener) net.Conn {
+func pipe(t *testing.T, listener *memorynet.Listener) net.Conn {
 	t.Helper()
-	raw, err := listener.dial(t.Context(), "", "")
+	raw, err := listener.Dial(t.Context(), "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -183,9 +184,9 @@ func handlers() int {
 }
 
 // startServe runs Serve in memory. stop cancels it and returns its result.
-func startServe(t *testing.T, machines Machines) (listener *memoryListener, stop func() <-chan error) {
+func startServe(t *testing.T, machines Machines) (listener *memorynet.Listener, stop func() <-chan error) {
 	t.Helper()
-	listener = &memoryListener{conns: make(chan net.Conn), closed: make(chan struct{})}
+	listener = memorynet.Listen()
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 	done := make(chan error, 1)
@@ -718,37 +719,31 @@ func TestAStormOfConnectionsLeavesNothing(t *testing.T) {
 	}
 }
 
-// failingListener breaks when asked, like a listener whose socket is lost.
-type failingListener struct {
-	*memoryListener
-	broken chan struct{}
-}
+// failingListener reports its end as a failure, like a listener whose socket is
+// lost.
+type failingListener struct{ *memorynet.Listener }
 
 var errBroken = errors.New("the listener is broken")
 
-func (l *failingListener) Accept() (net.Conn, error) {
-	select {
-	case conn := <-l.conns:
-		return conn, nil
-	case <-l.broken:
+func (l failingListener) Accept() (net.Conn, error) {
+	conn, err := l.Listener.Accept()
+	if err != nil {
 		return nil, errBroken
 	}
+	return conn, nil
 }
 
 func TestServeClosesTheConnectionsWhenTheListenerFails(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		listener := &failingListener{
-			memoryListener: &memoryListener{conns: make(chan net.Conn), closed: make(chan struct{})},
-			broken:         make(chan struct{}),
-		}
+		listener := failingListener{memorynet.Listen()}
 		done := make(chan error, 1)
 		go func() {
 			done <- Serve(t.Context(), listener, &fakeMachines{tokens: map[string]uuid.UUID{"alice": uuid.New()}})
 		}()
-		raw := pipe(t, listener.memoryListener)
+		raw := pipe(t, listener.Listener)
 		connectRaw(t, raw, "alice")
 		ended := watchEnd(raw, true)
-		close(listener.broken)
+		_ = listener.Close()
 		if err := <-done; !errors.Is(err, errBroken) {
 			t.Errorf("Serve() = %v, want %v", err, errBroken)
 		}

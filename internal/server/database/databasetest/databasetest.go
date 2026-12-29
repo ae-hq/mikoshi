@@ -19,7 +19,7 @@ func New(t *testing.T) string {
 	if testing.Short() {
 		t.Skip("needs Postgres")
 	}
-	cfg, err := config.Load(func(string) string { return "" })
+	cfg, err := config.LoadServer(func(string) string { return "" })
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -33,7 +33,7 @@ Claude Code comes first, then Codex.
 | Part                | Folder                     | State                                                 |
 | ------------------- | -------------------------- | ----------------------------------------------------- |
 | Server              | `internal/server`          | Operational endpoints, docs, machine connections      |
-| Local program       | `internal/agent`           | Empty package                                         |
+| Local program       | `internal/agent`           | Stays connected to the server, answers nothing yet    |
 | Shared messages     | `internal/protocol`        | [Format](../reference/protocol/) defined, barely used |
 | Web app             | `apps/web`                 | One static page                                       |
 | Design system       | `packages/ui`              | First components                                      |

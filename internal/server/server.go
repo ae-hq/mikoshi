@@ -14,6 +14,7 @@ import (
 	"uuid"
 
 	"github.com/madaagain/mikoshi/internal/docs"
+	"github.com/madaagain/mikoshi/internal/protocol"
 	"github.com/madaagain/mikoshi/internal/version"
 )
 
@@ -59,7 +60,7 @@ func Routes() []Route {
 		},
 		{
 			Method:  http.MethodGet,
-			Path:    "/api/connect",
+			Path:    protocol.ConnectPath,
 			Summary: "Opens the WebSocket that keeps a machine online.",
 			Details: connectDetails,
 			handler: (*server).connect,

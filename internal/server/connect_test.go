@@ -22,6 +22,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/madaagain/mikoshi/internal/memorynet"
 	"github.com/madaagain/mikoshi/internal/protocol"
 	"github.com/madaagain/mikoshi/internal/server/database"
 	"github.com/madaagain/mikoshi/internal/server/database/databasetest"
@@ -64,46 +65,12 @@ func (f *fakeMachines) fail(err error) {
 	f.err = err
 }
 
-// memoryListener accepts connections that stay in memory, so that synctest can
-// tell when everybody waits.
-type memoryListener struct {
-	conns  chan net.Conn
-	closed chan struct{}
-	once   sync.Once
-}
-
-func (l *memoryListener) Accept() (net.Conn, error) {
-	select {
-	case conn := <-l.conns:
-		return conn, nil
-	case <-l.closed:
-		return nil, net.ErrClosed
-	}
-}
-
-func (l *memoryListener) Close() error {
-	l.once.Do(func() { close(l.closed) })
-	return nil
-}
-
-func (l *memoryListener) Addr() net.Addr { return &net.TCPAddr{} }
-
-func (l *memoryListener) dial(ctx context.Context, _, _ string) (net.Conn, error) {
-	client, server := net.Pipe()
-	select {
-	case l.conns <- server:
-		return client, nil
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	}
-}
-
 // harness is a server in memory where the token "alice" and "bob" are valid.
 type harness struct {
 	t        *testing.T
 	server   *server
 	machines *fakeMachines
-	listener *memoryListener
+	listener *memorynet.Listener
 }
 
 func newHarness(t *testing.T) *harness {
@@ -111,7 +78,7 @@ func newHarness(t *testing.T) *harness {
 	machines := &fakeMachines{tokens: map[string]uuid.UUID{"alice": uuid.New(), "bob": uuid.New()}}
 	h := &harness{
 		t: t, server: newServer(machines), machines: machines,
-		listener: &memoryListener{conns: make(chan net.Conn), closed: make(chan struct{})},
+		listener: memorynet.Listen(),
 	}
 	httpServer := h.server.httpServer()
 	go func() { _ = httpServer.Serve(h.listener) }()
@@ -128,7 +95,7 @@ func (h *harness) dial(token string) (*websocket.Conn, net.Conn) {
 	h.t.Helper()
 	var raw net.Conn
 	client := &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
-		conn, err := h.listener.dial(ctx, network, address)
+		conn, err := h.listener.Dial(ctx, network, address)
 		raw = conn
 		return conn, err
 	}}}
@@ -139,7 +106,7 @@ func (h *harness) dial(token string) (*websocket.Conn, net.Conn) {
 
 // client connects to the server in memory.
 func (h *harness) client() *http.Client {
-	return &http.Client{Transport: &http.Transport{DialContext: h.listener.dial}}
+	return &http.Client{Transport: &http.Transport{DialContext: h.listener.Dial}}
 }
 
 func (h *harness) online() int {
@@ -406,7 +373,7 @@ func TestAPlainRequestCannotHoldAConnection(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				h := newHarness(t)
-				raw, err := h.listener.dial(t.Context(), "", "")
+				raw, err := h.listener.Dial(t.Context(), "", "")
 				if err != nil {
 					t.Fatal(err)
 				}

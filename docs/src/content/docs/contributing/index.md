@@ -40,19 +40,19 @@ Postgres on port 5480 and creates its tables.
 
 ## Find your way around
 
-| Folder              | Content                                                 |
-| ------------------- | ------------------------------------------------------- |
-| `cmd/mikoshi`       | Entry point of the binary                               |
-| `internal/server`   | HTTP server, and the database in `database`             |
-| `internal/agent`    | Local program that runs on each machine (empty for now) |
-| `internal/protocol` | Messages the two will exchange                          |
-| `internal/cli`      | Commands of the binary                                  |
-| `internal/config`   | Environment variables                                   |
-| `apps/web`          | Web app, organized by feature                           |
-| `packages/ui`       | Design system                                           |
-| `docs`              | Documentation site, and guides for maintainers          |
-| `internal/docs`     | Serves the documentation site at `/docs`                |
-| `scripts`, `tools`  | Checks used by the CI, and the docs generator           |
+| Folder              | Content                                        |
+| ------------------- | ---------------------------------------------- |
+| `cmd/mikoshi`       | Entry point of the binary                      |
+| `internal/server`   | HTTP server, and the database in `database`    |
+| `internal/agent`    | Local program that runs on each machine        |
+| `internal/protocol` | Messages that the two exchange                 |
+| `internal/cli`      | Commands of the binary                         |
+| `internal/config`   | Environment variables                          |
+| `apps/web`          | Web app, organized by feature                  |
+| `packages/ui`       | Design system                                  |
+| `docs`              | Documentation site, and guides for maintainers |
+| `internal/docs`     | Serves the documentation site at `/docs`       |
+| `scripts`, `tools`  | Checks used by the CI, and the docs generator  |
 
 ## Pick an issue or propose an idea
 

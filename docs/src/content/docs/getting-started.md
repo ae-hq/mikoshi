@@ -35,9 +35,10 @@ curl http://localhost:8080/version
 
 ## Configuration
 
-The server is configured with [environment variables](../reference/environment/).
-`make dev` reads them from a `.env` file at the root of the repository, if there
-is one. Start from the example:
+Mikoshi is configured with [environment variables](../reference/environment/).
+`make dev` and `make db` read them from a `.env` file at the root of the
+repository, if there is one. The `mikoshi` binary itself does not read this file.
+Start from the example:
 
 ```sh
 cp .env.example .env
