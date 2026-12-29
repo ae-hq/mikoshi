@@ -3,11 +3,11 @@ import type { ReactNode } from "react";
 
 import { cn } from "../../lib/cn";
 
-const titleVariants = cva("text-balance", {
+const titleVariants = cva("font-display font-extrabold text-balance", {
   variants: {
     size: {
-      md: "text-lg font-semibold",
-      lg: "text-display font-medium",
+      md: "text-xl",
+      lg: "text-display",
     },
   },
   defaultVariants: { size: "md" },
@@ -16,7 +16,7 @@ const titleVariants = cva("text-balance", {
 export type EmptyStateProps = VariantProps<typeof titleVariants> & {
   title: string;
   description?: string;
-  /** An illustration above the title, such as Orbs. */
+  /** An illustration above the title, such as AgentFigure. */
   media?: ReactNode;
   /** Usually a Button that creates the first item. */
   action?: ReactNode;
@@ -37,7 +37,7 @@ export function EmptyState({
       {media !== undefined && <div className="pb-3">{media}</div>}
       <Heading className={cn(titleVariants({ size }))}>{title}</Heading>
       {description !== undefined && (
-        <p className="max-w-sm text-base text-balance text-muted-foreground">{description}</p>
+        <p className="max-w-sm text-base text-balance">{description}</p>
       )}
       {action !== undefined && (
         <div className="flex flex-wrap justify-center gap-2 pt-4">{action}</div>

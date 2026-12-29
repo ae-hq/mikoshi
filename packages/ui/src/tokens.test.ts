@@ -60,8 +60,9 @@ describe.each<Theme>(["light", "dark"])("in %s mode", (theme) => {
     ["foreground", "surface"],
     ["muted-foreground", "canvas"],
     ["muted-foreground", "surface"],
-    ["muted-foreground", "raised"],
-    ["primary-foreground", "primary"],
+    ["inverse", "foreground"],
+    ["brand-text", "canvas"],
+    ["brand-foreground", "brand"],
     ["danger-foreground", "danger"],
   ])("%s is readable on %s", (text, background) => {
     expect(contrast(rgb(text), rgb(background))).toBeGreaterThanOrEqual(AA_TEXT);
@@ -69,8 +70,6 @@ describe.each<Theme>(["light", "dark"])("in %s mode", (theme) => {
 
   // The tints match the variants of Badge.
   test.each([
-    ["brand-text", "brand", 0.14],
-    ["brand-alt-text", "brand-alt", 0.16],
     ["success-text", "success", 0.16],
     ["danger-text", "danger", 0.12],
   ])("%s is readable on its tint", (text, tint, alpha) => {
@@ -78,9 +77,9 @@ describe.each<Theme>(["light", "dark"])("in %s mode", (theme) => {
     expect(contrast(rgb(text), background)).toBeGreaterThanOrEqual(AA_TEXT);
   });
 
-  test("the muted text of an input is readable on its tint", () => {
+  test("text is readable on a flat card", () => {
     const tint = token("tint", theme);
-    const background = layer(tint, tint.alpha, rgb("surface"));
-    expect(contrast(rgb("muted-foreground"), background)).toBeGreaterThanOrEqual(AA_TEXT);
+    const background = layer(tint, tint.alpha, rgb("canvas"));
+    expect(contrast(rgb("foreground"), background)).toBeGreaterThanOrEqual(AA_TEXT);
   });
 });

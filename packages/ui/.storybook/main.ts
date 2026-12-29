@@ -8,6 +8,7 @@ const config: StorybookConfig = {
   core: { disableTelemetry: true },
   viteFinal: (viteConfig) => ({
     ...viteConfig,
+    build: { ...viteConfig.build, cssTarget: ["chrome123", "firefox120", "safari17.5"] },
     plugins: [...(viteConfig.plugins ?? []), tailwindcss()],
   }),
 };

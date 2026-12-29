@@ -8,8 +8,8 @@ ask each other questions, without interrupting the developers they work for.
 
 :::caution[Early development]
 There is nothing to use yet. The repository holds a skeleton: a binary that
-prints its version, a server with two operational endpoints, and an empty web
-app.
+prints its version, a server with two operational endpoints, and a web app with
+only a home page.
 :::
 
 ## Where to go next

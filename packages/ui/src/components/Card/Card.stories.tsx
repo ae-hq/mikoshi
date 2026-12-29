@@ -31,17 +31,7 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-export const Raised: Story = {};
+export const Outline: Story = {};
 export const Flat: Story = { args: { variant: "flat" } };
-export const Glow: Story = { args: { variant: "glow" } };
-export const Tray: Story = {
-  args: {
-    variant: "tray",
-    children: (
-      <>
-        <Card>First</Card>
-        <Card>Second</Card>
-      </>
-    ),
-  },
-};
+export const Brand: Story = { args: { variant: "brand" } };
+export const Large: Story = { args: { variant: "brand", size: "lg" } };

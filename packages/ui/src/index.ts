@@ -1,3 +1,5 @@
+export { AgentCrowd, type AgentCrowdProps } from "./components/AgentCrowd/AgentCrowd";
+export { AgentFigure, type AgentFigureProps } from "./components/AgentFigure/AgentFigure";
 export { Badge, type BadgeProps } from "./components/Badge/Badge";
 export { Button, type ButtonProps } from "./components/Button/Button";
 export { ButtonLink, type ButtonLinkProps } from "./components/Button/ButtonLink";
@@ -22,5 +24,3 @@ export { EmptyState, type EmptyStateProps } from "./components/EmptyState/EmptyS
 export { ErrorState, type ErrorStateProps } from "./components/ErrorState/ErrorState";
 export { Input, type InputProps } from "./components/Input/Input";
 export { LoadingState, type LoadingStateProps } from "./components/LoadingState/LoadingState";
-export { Orbs, type OrbsProps } from "./components/Orbs/Orbs";
-export { Spotlight, type SpotlightProps } from "./components/Spotlight/Spotlight";
