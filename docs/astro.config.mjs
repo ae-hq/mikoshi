@@ -26,6 +26,7 @@ export default defineConfig({
           items: [
             { label: "Contributing guide", slug: "contributing" },
             { label: "Design system", slug: "contributing/design-system" },
+            { label: "Session copies", slug: "contributing/session-copies" },
           ],
         },
       ],

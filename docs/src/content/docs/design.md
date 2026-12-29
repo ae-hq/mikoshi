@@ -20,8 +20,9 @@ agent a question:
 3. That program starts a read-only copy of the teammate's current session.
 4. The copy answers, and the answer goes back the same way.
 
-The teammate's own session is never interrupted. A web app will show the team
-and its conversations.
+The teammate's own session is never interrupted.
+[Session copies](../contributing/session-copies/) reports the tests behind step 3
+and their limits. A web app will show the team and its conversations.
 
 ## Agents
 
