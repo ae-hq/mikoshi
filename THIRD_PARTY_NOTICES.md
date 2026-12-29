@@ -5,7 +5,7 @@ their own terms.
 
 ## Lobe Icons
 
-The logo shapes in `packages/ui/src/figure/logos.ts` come from
+The logo shapes in `packages/ui/src/figure/logos.ts` and `.github/assets` come from
 [Lobe Icons](https://github.com/lobehub/lobe-icons). The logos are trademarks of
 their owners, who do not endorse Mikoshi.
 
