@@ -30,14 +30,14 @@ Claude Code comes first, then Codex.
 
 ## Parts
 
-| Part                | Folder                     | State                                                  |
-| ------------------- | -------------------------- | ------------------------------------------------------ |
-| Server              | `internal/server`          | Operational endpoints, docs                            |
-| Local program       | `internal/agent`           | Empty package                                          |
-| Shared messages     | `internal/protocol`        | [Format](../reference/protocol/) defined, not used yet |
-| Web app             | `apps/web`                 | One static page                                        |
-| Design system       | `packages/ui`              | First components                                       |
-| Database (Postgres) | `internal/server/database` | Tables, not used yet                                   |
+| Part                | Folder                     | State                                                 |
+| ------------------- | -------------------------- | ----------------------------------------------------- |
+| Server              | `internal/server`          | Operational endpoints, docs, machine connections      |
+| Local program       | `internal/agent`           | Empty package                                         |
+| Shared messages     | `internal/protocol`        | [Format](../reference/protocol/) defined, barely used |
+| Web app             | `apps/web`                 | One static page                                       |
+| Design system       | `packages/ui`              | First components                                      |
+| Database (Postgres) | `internal/server/database` | Tables, only used to check the tokens of machines     |
 
 The server and the local program ship as one binary, which will also contain the
 web app.

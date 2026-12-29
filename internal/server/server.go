@@ -1,7 +1,7 @@
 // Package server is the central Mikoshi server.
 //
-// It only exposes operational endpoints and the docs for now. The API, the WebSocket
-// connection and the database access will live here.
+// It serves the operational endpoints and the docs, and keeps the connections of
+// the machines.
 package server
 
 import (
@@ -11,27 +11,36 @@ import (
 	"net"
 	"net/http"
 	"time"
+	"uuid"
 
 	"github.com/madaagain/mikoshi/internal/docs"
 	"github.com/madaagain/mikoshi/internal/version"
 )
 
 const (
-	readHeaderTimeout = 5 * time.Second
-	shutdownTimeout   = 10 * time.Second
+	// Without these, anybody could hold a connection forever. They do not apply to
+	// WebSockets.
+	readTimeout  = 5 * time.Second
+	writeTimeout = time.Minute
+	idleTimeout  = 2 * time.Minute
+
+	shutdownTimeout = 10 * time.Second
 )
 
 // Route is one HTTP endpoint. The API reference in the docs is generated from
 // Routes, so an endpoint cannot be served without being documented.
 type Route struct {
-	Method   string
-	Path     string
-	Summary  string
+	Method  string
+	Path    string
+	Summary string
+	// Details is optional Markdown.
+	Details string
+	// Response is an example of the JSON response, or nil when there is none.
 	Response any
-	handler  http.HandlerFunc
+	handler  func(*server, http.ResponseWriter, *http.Request)
 }
 
-// Routes lists every endpoint, with an example of its JSON response.
+// Routes lists every endpoint.
 func Routes() []Route {
 	return []Route{
 		{
@@ -39,14 +48,21 @@ func Routes() []Route {
 			Path:     "/healthz",
 			Summary:  "Reports that the server is up. Used by the hosting platform.",
 			Response: health{Status: "ok"},
-			handler:  func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, health{Status: "ok"}) },
+			handler:  func(_ *server, w http.ResponseWriter, _ *http.Request) { writeJSON(w, health{Status: "ok"}) },
 		},
 		{
 			Method:   http.MethodGet,
 			Path:     "/version",
 			Summary:  "Returns the version and commit of the running server.",
 			Response: version.Info{Version: "1.2.3", Commit: "0123456789abcdef0123456789abcdef01234567"},
-			handler:  func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, version.Get()) },
+			handler:  func(_ *server, w http.ResponseWriter, _ *http.Request) { writeJSON(w, version.Get()) },
+		},
+		{
+			Method:  http.MethodGet,
+			Path:    "/api/connect",
+			Summary: "Opens the WebSocket that keeps a machine online.",
+			Details: connectDetails,
+			handler: (*server).connect,
 		},
 	}
 }
@@ -55,39 +71,54 @@ type health struct {
 	Status string `json:"status"`
 }
 
-// Handler serves every endpoint listed in Routes, and the docs site.
-func Handler() http.Handler {
+type server struct {
+	machines    Machines
+	connections connections
+}
+
+func newServer(machines Machines) *server {
+	return &server{machines: machines, connections: connections{online: map[uuid.UUID]*connection{}}}
+}
+
+// handler serves every endpoint listed in Routes, and the docs site.
+func (s *server) handler() http.Handler {
 	mux := http.NewServeMux()
 	for _, route := range Routes() {
-		mux.HandleFunc(route.Method+" "+route.Path, route.handler)
+		mux.HandleFunc(route.Method+" "+route.Path, func(w http.ResponseWriter, r *http.Request) { route.handler(s, w, r) })
 	}
 	mux.Handle(http.MethodGet+" "+docs.Prefix+"/", docs.Handler())
 	return mux
 }
 
-// Serve handles requests on listener until ctx is canceled, then lets the
-// requests in progress finish.
-func Serve(ctx context.Context, listener net.Listener) error {
-	server := &http.Server{Handler: Handler(), ReadHeaderTimeout: readHeaderTimeout}
+func (s *server) httpServer() *http.Server {
+	return &http.Server{
+		Handler: s.handler(), ReadTimeout: readTimeout, WriteTimeout: writeTimeout, IdleTimeout: idleTimeout,
+	}
+}
+
+// Serve handles requests on listener until ctx is canceled or listener fails. It
+// then closes the connections of the machines and lets the requests in progress
+// finish.
+func Serve(ctx context.Context, listener net.Listener, machines Machines) error {
+	s := newServer(machines)
+	httpServer := s.httpServer()
 
 	failed := make(chan error, 1)
-	go func() { failed <- server.Serve(listener) }()
+	go func() { failed <- httpServer.Serve(listener) }()
 
+	var failure error
 	select {
-	case err := <-failed:
-		return err
+	case failure = <-failed:
 	case <-ctx.Done():
 	}
 
 	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
 	defer cancel()
-	if err := server.Shutdown(shutdownCtx); err != nil {
-		return err
-	}
-	if err := <-failed; !errors.Is(err, http.ErrServerClosed) {
-		return err
-	}
-	return nil
+	// Shutdown ignores WebSockets.
+	s.connections.stop()
+	err := httpServer.Shutdown(shutdownCtx)
+	s.connections.wait(shutdownCtx)
+	return errors.Join(failure, err)
 }
 
 func writeJSON(w http.ResponseWriter, body any) {

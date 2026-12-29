@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"errors"
-	"net/url"
 	"reflect"
 	"strings"
 	"testing"
@@ -13,46 +12,9 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"github.com/madaagain/mikoshi/internal/config"
+	"github.com/madaagain/mikoshi/internal/server/database/databasetest"
 	"github.com/madaagain/mikoshi/internal/server/database/store"
 )
-
-// newDatabase creates an empty database for one test, next to the development
-// one, and returns its address.
-func newDatabase(t *testing.T) string {
-	t.Helper()
-	if testing.Short() {
-		t.Skip("needs Postgres")
-	}
-	cfg, err := config.Load(func(string) string { return "" })
-	if err != nil {
-		t.Fatal(err)
-	}
-	admin, err := pgx.Connect(t.Context(), cfg.DatabaseURL)
-	if err != nil {
-		t.Fatalf("start Postgres with \"make db\", or skip these tests with \"go test -short\": %v", err)
-	}
-	name := pgx.Identifier{"test_" + uuid.New().String()}
-	if _, err := admin.Exec(t.Context(), "create database "+name.Sanitize()); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		// The context of the test is already canceled here.
-		ctx := context.WithoutCancel(t.Context())
-		if _, err := admin.Exec(ctx, "drop database "+name.Sanitize()+" with (force)"); err != nil {
-			t.Error(err)
-		}
-		if err := admin.Close(ctx); err != nil {
-			t.Error(err)
-		}
-	})
-	address, err := url.Parse(cfg.DatabaseURL)
-	if err != nil {
-		t.Fatal(err)
-	}
-	address.Path = "/" + name[0]
-	return address.String()
-}
 
 func connect(t *testing.T, address string) *pgx.Conn {
 	t.Helper()
@@ -83,7 +45,7 @@ func tables(t *testing.T, conn *pgx.Conn) []string {
 }
 
 func TestMigrationsApplyAndRollBack(t *testing.T) {
-	address := newDatabase(t)
+	address := databasetest.New(t)
 	first, err := Migrate(t.Context(), address)
 	if err != nil {
 		t.Fatal(err)
@@ -119,7 +81,7 @@ func TestMigrationsApplyAndRollBack(t *testing.T) {
 }
 
 func TestTwoServersCanMigrateAtTheSameTime(t *testing.T) {
-	address := newDatabase(t)
+	address := databasetest.New(t)
 	type result struct {
 		applied []string
 		err     error
@@ -153,7 +115,7 @@ type fixture struct {
 
 func newFixture(t *testing.T) fixture {
 	t.Helper()
-	address := newDatabase(t)
+	address := databasetest.New(t)
 	if _, err := Migrate(t.Context(), address); err != nil {
 		t.Fatal(err)
 	}

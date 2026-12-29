@@ -9,6 +9,7 @@ package protocol
 import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"uuid"
 )
@@ -68,8 +69,12 @@ func Encode(message Message) ([]byte, error) {
 	return data, nil
 }
 
+// ErrUnreadableError is returned by Decode for an error message that it refuses.
+// An error never gets an error in return, or two sides could go on forever.
+var ErrUnreadableError = errors.New("this error message cannot be read")
+
 // Decode reads a message. When it refuses one, the error is an Error that is
-// ready to be sent back.
+// ready to be sent back, or ErrUnreadableError.
 func Decode(data []byte) (Message, error) {
 	if len(data) > MaxSize {
 		return Message{}, Error{Code: CodeTooLarge, Message: fmt.Sprintf("the limit is %d bytes", MaxSize)}
@@ -79,6 +84,9 @@ func Decode(data []byte) (Message, error) {
 		return Message{}, Error{Code: CodeInvalid, Message: "this is not a JSON message"}
 	}
 	refuse := func(code Code, format string, args ...any) (Message, error) {
+		if received.Type == TypeError {
+			return Message{}, ErrUnreadableError
+		}
 		return Message{}, Error{ReplyTo: received.ID, Code: code, Message: fmt.Sprintf(format, args...)}
 	}
 
