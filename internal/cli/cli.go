@@ -11,6 +11,7 @@ import (
 
 	"github.com/madaagain/mikoshi/internal/config"
 	"github.com/madaagain/mikoshi/internal/server"
+	"github.com/madaagain/mikoshi/internal/server/database"
 	"github.com/madaagain/mikoshi/internal/version"
 )
 
@@ -40,6 +41,12 @@ func Commands() []Command {
 			Summary:     "Run the server.",
 			Description: "Starts the HTTP server and stops cleanly on Ctrl+C or SIGTERM. It is configured with environment variables.",
 			run:         serve,
+		},
+		{
+			Name:        "migrate",
+			Summary:     "Update the database.",
+			Description: "Creates or updates the tables in the Postgres database at `DATABASE_URL`, then stops. It is safe to run again.",
+			run:         migrate,
 		},
 		{
 			Name:        "version",
@@ -103,4 +110,22 @@ func serve(ctx context.Context, env Env) error {
 		return err
 	}
 	return server.Serve(ctx, listener)
+}
+
+func migrate(ctx context.Context, env Env) error {
+	cfg, err := config.Load(env.Getenv)
+	if err != nil {
+		return err
+	}
+	applied, err := database.Migrate(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	for _, name := range applied {
+		if _, err := fmt.Fprintln(env.Stdout, "Applied", name); err != nil {
+			return err
+		}
+	}
+	_, err = fmt.Fprintln(env.Stdout, "The database is up to date.")
+	return err
 }

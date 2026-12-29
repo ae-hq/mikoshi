@@ -1,0 +1,23 @@
+# "make generate" turns the queries into Go code.
+version: "2"
+sql:
+  - engine: postgresql
+    schema: internal/server/database/migrations
+    queries: internal/server/database/queries
+    gen:
+      go:
+        package: store
+        out: internal/server/database/store
+        sql_package: pgx/v5
+        emit_pointers_for_null_types: true
+        overrides:
+          - db_type: uuid
+            go_type: uuid.UUID
+          - db_type: uuid
+            nullable: true
+            go_type: { import: uuid, type: UUID, pointer: true }
+          - db_type: timestamptz
+            go_type: time.Time
+          - db_type: timestamptz
+            nullable: true
+            go_type: { import: time, type: Time, pointer: true }

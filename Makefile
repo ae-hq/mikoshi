@@ -4,6 +4,7 @@
 GOLANGCI_LINT := go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
 GOVULNCHECK := go run golang.org/x/vuln/cmd/govulncheck@v1.11.0
 GITLEAKS := go run github.com/zricethezav/gitleaks/v8@v8.30.1
+SQLC := go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.32.0
 ACTIONLINT := go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
 
 COMMIT := $(shell git rev-parse HEAD 2>/dev/null)
@@ -28,6 +29,12 @@ dev-server:
 dev-web:
 	@pnpm --filter @mikoshi/web dev
 
+.PHONY: db postgres
+db: postgres ## Start Postgres and update its tables
+	@set -a; if [ -f .env ]; then . ./.env; fi; go run ./cmd/mikoshi migrate
+postgres:
+	docker compose up --detach --wait
+
 .PHONY: storybook
 storybook: ## Browse the design system
 	pnpm --filter @mikoshi/ui storybook
@@ -39,6 +46,7 @@ docs: ## Run the docs site only
 
 .PHONY: generate
 generate: ## Regenerate the files that come from the code
+	$(SQLC) generate
 	go run ./tools/docgen
 
 .PHONY: fmt
@@ -51,7 +59,7 @@ fmt: ## Format everything
 .PHONY: check
 check: check-generated lint test build-go build-web build-docs security ## Run every check of the CI
 
-GENERATED := .env.example docs/src/content/docs/reference docs/src/content/docs/contributing/index.md
+GENERATED := .env.example docs/src/content/docs/reference docs/src/content/docs/contributing/index.md internal/server/database/store
 .PHONY: check-generated
 check-generated: generate ## Fail if a generated file is out of date
 	@status=$$(git status --porcelain -- $(GENERATED)); \
@@ -77,7 +85,7 @@ lint-ci:
 
 .PHONY: test test-go test-web test-scripts
 test: test-go test-web test-scripts ## Run every test
-test-go:
+test-go: postgres
 	go test -race ./...
 test-web:
 	pnpm --filter @mikoshi/ui --filter @mikoshi/web test

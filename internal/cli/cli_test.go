@@ -45,3 +45,21 @@ func TestInvalidUsage(t *testing.T) {
 		}
 	}
 }
+
+func TestMigrateHidesThePasswordWhenItFails(t *testing.T) {
+	for _, address := range []string{"postgres://user:hidden@127.0.0.1:1/mikoshi", "postgres://user:hidden@127.0.0.1:port/mikoshi"} {
+		var stdout bytes.Buffer
+		err := Run(t.Context(), []string{"migrate"}, Env{Stdout: &stdout, Getenv: func(name string) string {
+			if name == "DATABASE_URL" {
+				return address
+			}
+			return ""
+		}})
+		if err == nil {
+			t.Fatalf("Run() with %s succeeded, want an error", address)
+		}
+		if strings.Contains(err.Error()+stdout.String(), "hidden") {
+			t.Errorf("the password is printed: %v", err)
+		}
+	}
+}

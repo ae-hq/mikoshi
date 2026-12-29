@@ -22,14 +22,21 @@ var port = Variable{
 	Description: "TCP port the server listens on.",
 }
 
+var databaseURL = Variable{
+	Name:        "DATABASE_URL",
+	Default:     "postgres://mikoshi@localhost:5480/mikoshi",
+	Description: "Address of the Postgres database. The default is the one that `make db` starts. Only `mikoshi migrate` uses it for now.",
+}
+
 // Variables lists every environment variable Mikoshi reads.
 func Variables() []Variable {
-	return []Variable{port}
+	return []Variable{port, databaseURL}
 }
 
 // Config holds the parsed environment.
 type Config struct {
-	Port uint16
+	Port        uint16
+	DatabaseURL string
 }
 
 // Load reads the configuration through getenv, usually os.Getenv.
@@ -38,7 +45,7 @@ func Load(getenv func(string) string) (Config, error) {
 	if err != nil || parsedPort == 0 {
 		return Config{}, fmt.Errorf("%s must be a port number between 1 and 65535", port.Name)
 	}
-	return Config{Port: uint16(parsedPort)}, nil
+	return Config{Port: uint16(parsedPort), DatabaseURL: databaseURL.value(getenv)}, nil
 }
 
 func (v Variable) value(getenv func(string) string) string {

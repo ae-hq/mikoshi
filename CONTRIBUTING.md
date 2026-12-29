@@ -12,6 +12,8 @@ Install these first:
 - [Node.js](https://nodejs.org/) 24 or later
 - [pnpm](https://pnpm.io/installation) 10 or later. It switches by itself to the
   version pinned in `package.json`.
+- [Docker](https://docs.docker.com/get-started/get-docker/), which runs Postgres
+  for the database and its tests
 - Git and Make. On Windows, use [WSL](https://learn.microsoft.com/windows/wsl/).
 
 If you do not have write access, fork the repository on GitHub and clone your
@@ -26,23 +28,25 @@ make dev
 
 The server runs on <http://localhost:8080>, the web app on
 <http://localhost:5173> and the docs on <http://localhost:4321/docs/>.
-`make storybook` opens the design system on <http://localhost:6006>.
+`make storybook` opens the design system on <http://localhost:6006>. The server
+does not use the database yet. `make db` starts Postgres on port 5480 and creates
+its tables.
 
 ## Find your way around
 
-| Folder              | Content                                                     |
-| ------------------- | ----------------------------------------------------------- |
-| `cmd/mikoshi`       | Entry point of the binary                                   |
-| `internal/server`   | HTTP server. The API and the database access will live here |
-| `internal/agent`    | Local program that runs on each machine (empty for now)     |
-| `internal/protocol` | Messages the two will exchange                              |
-| `internal/cli`      | Commands of the binary                                      |
-| `internal/config`   | Environment variables                                       |
-| `apps/web`          | Web app, organized by feature                               |
-| `packages/ui`       | Design system                                               |
-| `docs`              | Documentation site, and guides for maintainers              |
-| `internal/docs`     | Serves the documentation site at `/docs`                    |
-| `scripts`, `tools`  | Checks used by the CI, and the docs generator               |
+| Folder              | Content                                                 |
+| ------------------- | ------------------------------------------------------- |
+| `cmd/mikoshi`       | Entry point of the binary                               |
+| `internal/server`   | HTTP server, and the database in `database`             |
+| `internal/agent`    | Local program that runs on each machine (empty for now) |
+| `internal/protocol` | Messages the two will exchange                          |
+| `internal/cli`      | Commands of the binary                                  |
+| `internal/config`   | Environment variables                                   |
+| `apps/web`          | Web app, organized by feature                           |
+| `packages/ui`       | Design system                                           |
+| `docs`              | Documentation site, and guides for maintainers          |
+| `internal/docs`     | Serves the documentation site at `/docs`                |
+| `scripts`, `tools`  | Checks used by the CI, and the docs generator           |
 
 ## Pick an issue or propose an idea
 
@@ -110,7 +114,7 @@ takes a few minutes the first time, because it downloads and builds the tools.
 | `make lint-go`         | Go format, golangci-lint, and gosec for security                    |
 | `make lint-web`        | Format, ESLint, file structure, dead and duplicated code, types     |
 | `make lint-ci`         | The workflow files                                                  |
-| `make test-go`         | Go tests, with the race detector                                    |
+| `make test-go`         | Go tests, with the race detector, on a real Postgres                |
 | `make test-web`        | Web and design system tests, including the accessibility of stories |
 | `make test-scripts`    | Tests of the checks themselves                                      |
 | `make build`           | The binary, the web app, Storybook, and the docs with their links   |
@@ -164,6 +168,9 @@ without one in the docs. Tests do not count.
 - Commands, endpoints, environment variables and messages are documented from the
   code. Edit `internal/cli`, `internal/server`, `internal/config` or
   `internal/protocol`, run `make generate`, and commit the result.
+- The database is described in SQL, in `internal/server/database`. Add a migration
+  instead of changing one that is on `develop`, write its rollback, and run
+  `make generate` to turn the queries into Go code.
 - This guide is also a page of the docs. After editing `CONTRIBUTING.md`, run
   `make generate` too.
 - Write every other page by hand. Describe only what works today.
