@@ -1,0 +1,10 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignoreDependencies": ["jscpd", "prettier"],
+  "workspaces": {
+    ".": { "entry": ["scripts/*.mjs"] },
+    "packages/ui": {},
+    "apps/web": {},
+    "docs": { "entry": ["src/components/*.astro"] }
+  }
+}

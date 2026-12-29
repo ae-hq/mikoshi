@@ -1,0 +1,40 @@
+name: Bug report
+description: Something does not work as documented
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: >
+        For a security problem, use the
+        [private form](https://github.com/madaagain/mikoshi/security/advisories/new) instead.
+        Remove tokens and private code from anything you paste here.
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happens
+    validations: { required: true }
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Run ...
+        2. Open ...
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Output of "mikoshi version"
+    validations: { required: true }
+  - type: input
+    id: system
+    attributes:
+      label: Operating system
+      placeholder: macOS 26, Ubuntu 26.04
+    validations: { required: true }

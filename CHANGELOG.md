@@ -1,0 +1,17 @@
+# Changelog
+
+All notable changes to this project are written in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- `mikoshi version` prints the version and commit of the binary.
+- `mikoshi serve` starts a server with the `/healthz` and `/version` endpoints.
+- An empty web app, and a design system with light and dark modes. The docs share its look.
+- A documentation site with a contributing guide, served at `/docs` by the server.
+
+[Unreleased]: https://github.com/madaagain/mikoshi/commits/develop

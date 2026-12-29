@@ -1,0 +1,44 @@
+name: Ship
+
+# Called by the CI after a merge, once every check passed. The docs are part of
+# the app, so broken docs block the deployment and both always go out together.
+on:
+  workflow_call:
+
+permissions: {}
+
+# One deployment at a time per branch, never canceled halfway.
+concurrency:
+  group: ship-${{ github.ref_name }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  deploy:
+    name: Deploy the app
+    # Disabled until Railway is connected. See docs/maintainers/railway.md.
+    if: vars.RAILWAY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    environment:
+      name: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+      url: ${{ vars.APP_URL }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Deploy to Railway
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+        run: |
+          echo "$GITHUB_SHA" > .commit
+          npx --yes @railway/cli@5.91.2 up --ci --service mikoshi
+      - name: Check that the app and its docs come from this commit
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+        run: node scripts/verify-deployment.mjs "$GITHUB_SHA" "$APP_URL/version" "$APP_URL/docs/version.json"
