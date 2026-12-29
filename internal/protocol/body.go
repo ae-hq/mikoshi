@@ -1,0 +1,221 @@
+package protocol
+
+import (
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"strings"
+	"uuid"
+)
+
+// Type names a kind of message.
+type Type string
+
+// Every type of message.
+const (
+	TypeHello    Type = "hello"
+	TypeStatus   Type = "status"
+	TypeQuestion Type = "question"
+	TypeAnswer   Type = "answer"
+	TypeAck      Type = "ack"
+	TypeError    Type = "error"
+)
+
+// Body is the content of a message. In the types below, a field without
+// omitzero is required, and the doc tag is its description in the docs.
+type Body interface {
+	Type() Type
+	validate() error
+}
+
+// Hello opens a connection.
+type Hello struct {
+	Build string `json:"build" doc:"Version of Mikoshi that the sender runs."`
+}
+
+// Status says what a developer is working on.
+type Status struct {
+	Session *Session `json:"session,omitzero" doc:"The active session. Absent when there is none."`
+}
+
+// Session describes the active session of a machine.
+type Session struct {
+	Repository string `json:"repository" doc:"Name of the repository, never its path."`
+	Branch     string `json:"branch,omitzero" doc:"Git branch. Absent when no branch is checked out."`
+	Task       string `json:"task,omitzero" doc:"What the session is about, in a few words."`
+}
+
+// Question asks something to the agent of a teammate.
+type Question struct {
+	Thread   uuid.UUID `json:"thread" doc:"ID of the thread. A new ID starts a new thread."`
+	Teammate string    `json:"teammate" doc:"Who is asked, on the way to the server. Who asks, on the way to a machine."`
+	Text     string    `json:"text" doc:"The question."`
+}
+
+// Answer carries the reply to a question.
+type Answer struct {
+	ReplyTo uuid.UUID `json:"replyTo" doc:"ID of the question."`
+	Text    string    `json:"text" doc:"The answer."`
+}
+
+// Ack confirms that a message will not be lost.
+type Ack struct {
+	ReplyTo uuid.UUID `json:"replyTo" doc:"ID of the message."`
+}
+
+// Error says why a message was refused. It is also the error that Decode
+// returns.
+type Error struct {
+	ReplyTo uuid.UUID `json:"replyTo,omitzero" doc:"ID of the refused message. Absent when it could not be read."`
+	Code    Code      `json:"code" doc:"What went wrong, for a program. The receiver must accept a code it does not know."`
+	Message string    `json:"message" doc:"What went wrong, for a person."`
+}
+
+func (e Error) Error() string {
+	return string(e.Code) + ": " + e.Message
+}
+
+// Code names a reason to refuse a message.
+type Code string
+
+// Every reason for which Decode refuses a message.
+const (
+	CodeInvalid            Code = "invalid_message"
+	CodeTooLarge           Code = "too_large"
+	CodeUnknownType        Code = "unknown_type"
+	CodeUnsupportedVersion Code = "unsupported_version"
+)
+
+// CodeDescription explains a code in the docs.
+type CodeDescription struct {
+	Code        Code
+	Description string
+}
+
+// Codes lists every code with its description.
+func Codes() []CodeDescription {
+	return []CodeDescription{
+		{CodeInvalid, "The message is not JSON, or one of its fields is missing or wrong."},
+		{CodeTooLarge, "The message is over the maximum size."},
+		{CodeUnknownType, "The type of the message does not exist."},
+		{CodeUnsupportedVersion, "The two sides do not use the same version of the protocol."},
+	}
+}
+
+// Type returns TypeHello.
+func (Hello) Type() Type { return TypeHello }
+
+// Type returns TypeStatus.
+func (Status) Type() Type { return TypeStatus }
+
+// Type returns TypeQuestion.
+func (Question) Type() Type { return TypeQuestion }
+
+// Type returns TypeAnswer.
+func (Answer) Type() Type { return TypeAnswer }
+
+// Type returns TypeAck.
+func (Ack) Type() Type { return TypeAck }
+
+// Type returns TypeError.
+func (Error) Type() Type { return TypeError }
+
+func (h Hello) validate() error {
+	return requiredText("build", h.Build)
+}
+
+func (s Status) validate() error {
+	if s.Session == nil {
+		return nil
+	}
+	return errors.Join(
+		requiredText("session.repository", s.Session.Repository),
+		storableText("session.branch", s.Session.Branch),
+		storableText("session.task", s.Session.Task),
+	)
+}
+
+func (q Question) validate() error {
+	return errors.Join(requiredID("thread", q.Thread), requiredText("teammate", q.Teammate), requiredText("text", q.Text))
+}
+
+func (a Answer) validate() error {
+	return errors.Join(requiredID("replyTo", a.ReplyTo), requiredText("text", a.Text))
+}
+
+func (a Ack) validate() error {
+	return requiredID("replyTo", a.ReplyTo)
+}
+
+func (e Error) validate() error {
+	return errors.Join(requiredText("code", string(e.Code)), requiredText("message", e.Message))
+}
+
+func requiredID(field string, id uuid.UUID) error {
+	if id == uuid.Nil() {
+		return fmt.Errorf("%s is missing", field)
+	}
+	return nil
+}
+
+func requiredText(field, text string) error {
+	if strings.TrimSpace(text) == "" {
+		return fmt.Errorf("%s is missing", field)
+	}
+	return storableText(field, text)
+}
+
+// storableText refuses the only character that Postgres cannot store in a text.
+func storableText(field, text string) error {
+	if strings.ContainsRune(text, 0) {
+		return fmt.Errorf("%s contains a null character", field)
+	}
+	return nil
+}
+
+// Definition describes a type of message.
+type Definition struct {
+	Type    Type
+	Sender  string
+	Summary string
+	Example Body
+	decode  func([]byte) (Body, error)
+}
+
+func define[T Body](sender, summary string, example T) Definition {
+	return Definition{
+		Type:    example.Type(),
+		Sender:  sender,
+		Summary: summary,
+		Example: example,
+		decode: func(data []byte) (Body, error) {
+			var body T
+			err := json.Unmarshal(data, &body)
+			return body, err
+		},
+	}
+}
+
+// Definitions lists every type of message.
+func Definitions() []Definition {
+	const both = "Both sides"
+	question := uuid.MustParse("0197a3c2-7b1e-7c4d-9a52-3f6e8d1b2c4a")
+	thread := uuid.MustParse("0197a3c2-6f05-7d21-8e3b-5a9c0d7e1f42")
+
+	return []Definition{
+		define(both, "The first message of a connection.", Hello{Build: "1.2.3"}),
+		define("Local program", "What the developer is working on.", Status{
+			Session: &Session{Repository: "payments", Branch: "fix/retries", Task: "Stop charging a card twice"},
+		}),
+		define(both, "A question for the agent of a teammate. The server passes it on.", Question{
+			Thread: thread, Teammate: "bob", Text: "Why does it stop after 7 retries?",
+		}),
+		define(both, "The answer to a question. The server passes it on.", Answer{
+			ReplyTo: question, Text: "The bank blocks the card after that.",
+		}),
+		define(both, "Confirms that a message was received, so that the sender can stop sending it again.", Ack{ReplyTo: question}),
+		define(both, "Says that a message was refused, and why. An error never gets an error in return.", Error{
+			ReplyTo: question, Code: CodeInvalid, Message: "text is missing",
+		}),
+	}
+}

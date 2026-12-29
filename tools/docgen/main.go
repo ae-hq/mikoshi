@@ -3,16 +3,20 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"log"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"strings"
+	"uuid"
 
 	"github.com/madaagain/mikoshi/internal/cli"
 	"github.com/madaagain/mikoshi/internal/config"
+	"github.com/madaagain/mikoshi/internal/protocol"
 	"github.com/madaagain/mikoshi/internal/server"
 )
 
@@ -24,12 +28,17 @@ const (
 )
 
 var (
+	exampleID    = uuid.MustParse("0197a3c2-8d40-7f16-b7c5-2e9f4a6b8d03")
 	title        = regexp.MustCompile(`\A# .*\n+`)
 	relativeLink = regexp.MustCompile(`\]\(([\w/.-]+)\)`)
 )
 
 func main() {
 	api, err := apiPage(server.Routes())
+	if err != nil {
+		log.Fatal(err)
+	}
+	messages, err := protocolPage(protocol.Definitions(), protocol.Codes())
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -42,6 +51,7 @@ func main() {
 		filepath.Join(referenceDir, "cli.md"):         cliPage(cli.Commands()),
 		filepath.Join(referenceDir, "api.md"):         api,
 		filepath.Join(referenceDir, "environment.md"): environmentPage(config.Variables()),
+		filepath.Join(referenceDir, "protocol.md"):    messages,
 		".env.example":                                envExample(config.Variables()),
 	}
 	for path, content := range files {
@@ -88,6 +98,72 @@ func apiPage(routes []server.Route) (string, error) {
 		fmt.Fprintf(&b, "\n## %s %s\n\n%s\n\nExample response:\n\n```json\n%s\n```\n", route.Method, route.Path, route.Summary, example)
 	}
 	return b.String(), nil
+}
+
+func protocolPage(definitions []protocol.Definition, codes []protocol.CodeDescription) (string, error) {
+	var b strings.Builder
+	b.WriteString(header("Protocol", "Every message between the server and the local program.", "internal/protocol"))
+	fmt.Fprintf(&b, `
+The server and the local program will talk with these messages. Nothing sends
+them yet.
+
+## Format
+
+Every message is a JSON object with four required fields:
+
+| Field | Description |
+| --- | --- |
+| `+"`version`"+` | Version of the protocol, now %d. |
+| `+"`type`"+` | One of the types below. |
+| `+"`id`"+` | Unique ID of the message, a UUID. A message sent again keeps its ID, so the receiver can recognize it. |
+| `+"`body`"+` | An object whose fields depend on the type. |
+
+A message is at most %d KiB. Unknown fields are ignored.
+
+## Versions
+
+Both sides must use the same version. The receiver must answer any other one with
+the %s error and close the connection. The side with the lower
+version has to be updated. An `+"`error`"+` is read whatever its version, so each side
+can always know why it was refused.
+`, protocol.Version, protocol.MaxSize/1024, "`"+protocol.CodeUnsupportedVersion+"`")
+
+	for _, definition := range definitions {
+		data, err := protocol.Encode(protocol.Message{ID: exampleID, Body: definition.Example})
+		if err != nil {
+			return "", err
+		}
+		var example bytes.Buffer
+		if err := json.Indent(&example, data, "", "  "); err != nil {
+			return "", err
+		}
+		fmt.Fprintf(&b, "\n## %s\n\n%s\n\nSent by: %s.\n\n| Field | Required | Description |\n| --- | --- | --- |\n",
+			definition.Type, definition.Summary, strings.ToLower(definition.Sender))
+		writeFields(&b, "", reflect.TypeOf(definition.Example))
+		fmt.Fprintf(&b, "\n```json\n%s\n```\n", &example)
+	}
+
+	b.WriteString("\n## Error codes\n\n| Code | Meaning |\n| --- | --- |\n")
+	for _, code := range codes {
+		fmt.Fprintf(&b, "| `%s` | %s |\n", code.Code, code.Description)
+	}
+	return b.String(), nil
+}
+
+// writeFields documents the fields of a message from their tags.
+func writeFields(b *strings.Builder, prefix string, fields reflect.Type) {
+	for i := range fields.NumField() {
+		field := fields.Field(i)
+		name, options, _ := strings.Cut(field.Tag.Get("json"), ",")
+		required := "Yes"
+		if options == "omitzero" {
+			required = "No"
+		}
+		fmt.Fprintf(b, "| `%s%s` | %s | %s |\n", prefix, name, required, field.Tag.Get("doc"))
+		if field.Type.Kind() == reflect.Pointer {
+			writeFields(b, prefix+name+".", field.Type.Elem())
+		}
+	}
 }
 
 func environmentPage(variables []config.Variable) string {

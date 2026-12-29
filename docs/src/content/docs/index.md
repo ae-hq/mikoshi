@@ -16,8 +16,9 @@ only a home page.
 
 - [Run from source](./getting-started/) builds and starts what exists today.
 - [Planned design](./design/) explains what is being built.
-- The [CLI](./reference/cli/), [HTTP API](./reference/api/) and
-  [environment variables](./reference/environment/) references are generated
+- The [CLI](./reference/cli/), [HTTP API](./reference/api/),
+  [environment variables](./reference/environment/) and
+  [protocol](./reference/protocol/) references are generated
   from the code.
 - The [contributing guide](./contributing/) takes you from a fresh clone to a
   merged pull request.

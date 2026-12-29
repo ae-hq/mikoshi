@@ -41,7 +41,7 @@ The server runs on <http://localhost:8080>, the web app on
 | `cmd/mikoshi`       | Entry point of the binary                                   |
 | `internal/server`   | HTTP server. The API and the database access will live here |
 | `internal/agent`    | Local program that runs on each machine (empty for now)     |
-| `internal/protocol` | Messages the two share (empty for now)                      |
+| `internal/protocol` | Messages the two will exchange                              |
 | `internal/cli`      | Commands of the binary                                      |
 | `internal/config`   | Environment variables                                       |
 | `apps/web`          | Web app, organized by feature                               |
@@ -167,9 +167,9 @@ Docs live in `docs/src/content/docs` and change in the same pull request as the
 code. The CI fails if a change in `cmd`, `internal` or `apps/web/src` comes
 without one in the docs. Tests do not count.
 
-- Commands, endpoints and environment variables are documented from the code.
-  Edit `internal/cli`, `internal/server` or `internal/config`, run
-  `make generate`, and commit the result.
+- Commands, endpoints, environment variables and messages are documented from the
+  code. Edit `internal/cli`, `internal/server`, `internal/config` or
+  `internal/protocol`, run `make generate`, and commit the result.
 - This guide is also a page of the docs. After editing `CONTRIBUTING.md`, run
   `make generate` too.
 - Write every other page by hand. Describe only what works today.
