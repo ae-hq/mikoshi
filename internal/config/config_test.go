@@ -17,7 +17,12 @@ func TestLoad(t *testing.T) {
 	}
 	for name, test := range tests {
 		t.Run(name, func(t *testing.T) {
-			got, err := Load(func(string) string { return test.port })
+			got, err := Load(func(name string) string {
+				if name == "PORT" {
+					return test.port
+				}
+				return ""
+			})
 			if (err != nil) != test.wantErr {
 				t.Fatalf("Load() error = %v, wantErr %v", err, test.wantErr)
 			}
@@ -25,5 +30,21 @@ func TestLoad(t *testing.T) {
 				t.Errorf("Port = %d, want %d", got.Port, test.want)
 			}
 		})
+	}
+}
+
+func TestLoadReadsTheDatabaseURL(t *testing.T) {
+	const want = "postgres://db.internal/mikoshi"
+	got, err := Load(func(name string) string {
+		if name == "DATABASE_URL" {
+			return want
+		}
+		return ""
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.DatabaseURL != want {
+		t.Errorf("DatabaseURL = %q, want %q", got.DatabaseURL, want)
 	}
 }

@@ -11,6 +11,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 - `mikoshi version` prints the version and commit of the binary.
 - `mikoshi serve` starts a server with the `/healthz` and `/version` endpoints.
+- `mikoshi migrate` creates the tables of the server in Postgres. Nothing uses them yet.
 - A web app with a home page where agents run after the pointer.
 - A design system with light and dark modes. The docs share its look.
 - A documentation site with a contributing guide, served at `/docs` by the server.

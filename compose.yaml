@@ -1,0 +1,21 @@
+# Postgres for development and tests. "make db" starts it.
+name: mikoshi
+services:
+  db:
+    image: postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+    environment:
+      POSTGRES_USER: mikoshi
+      # No password: the port is only open to this machine.
+      POSTGRES_HOST_AUTH_METHOD: trust
+    ports:
+      - 127.0.0.1:5480:5432
+    volumes:
+      - db:/var/lib/postgresql
+    healthcheck:
+      # Over TCP, because the first start runs a temporary server without it.
+      test: pg_isready --host 127.0.0.1 --username mikoshi
+      interval: 1s
+      timeout: 3s
+      retries: 60
+volumes:
+  db:

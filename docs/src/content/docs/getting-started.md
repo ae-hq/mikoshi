@@ -11,6 +11,7 @@ There is no release to download yet, so running Mikoshi means building it.
 - [Node.js](https://nodejs.org/) 24 or later
 - [pnpm](https://pnpm.io/installation) 10 or later, which then switches to the
   version pinned by the project
+- [Docker](https://docs.docker.com/get-started/get-docker/), only for the database
 - Git and Make
 
 ## Build and start
@@ -41,6 +42,18 @@ is one. Start from the example:
 ```sh
 cp .env.example .env
 ```
+
+## Create the database
+
+The server does not use its database yet, so you can skip this step. To see the
+tables, start Postgres with Docker and create them:
+
+```sh
+make db
+```
+
+It listens on port 5480 of your machine only. For a Postgres of your own, version
+18 or later, set `DATABASE_URL` and run `mikoshi migrate`.
 
 ## Build the binary
 
