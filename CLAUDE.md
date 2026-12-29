@@ -37,10 +37,10 @@ Run from the root. `make help` lists them all.
 ## Docs
 
 - A change that users can see updates `docs/` in the same pull request.
-- Commands, endpoints and environment variables are declared in
-  `internal/cli`, `internal/server` and `internal/config`. Run `make generate`
-  after changing them, or after changing `CONTRIBUTING.md`, which is also a page
-  of the docs. Never edit the generated files.
+- Commands, endpoints, environment variables and messages are declared in
+  `internal/cli`, `internal/server`, `internal/config` and `internal/protocol`.
+  Run `make generate` after changing them, or after changing `CONTRIBUTING.md`,
+  which is also a page of the docs. Never edit the generated files.
 - Never describe a planned feature as if it existed.
 
 ## Front-end
