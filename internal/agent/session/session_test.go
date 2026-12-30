@@ -147,7 +147,12 @@ func TestActive(t *testing.T) {
 		"an ID that is not one": {
 			setup: func(m *machine) {
 				m.openWithoutConversation("", ours)
-				m.openWithoutConversation("../../secret", ours)
+				m.converse(first, "-a-project", now)
+				outside := filepath.Join(m.finder.ConfigDir, "outside.jsonl")
+				if err := os.WriteFile(outside, nil, 0o600); err != nil {
+					m.t.Fatal(err)
+				}
+				m.openWithoutConversation("../../outside", ours)
 			},
 			accept: anywhere,
 		},
@@ -183,6 +188,28 @@ func TestActiveDescribesTheSession(t *testing.T) {
 	}
 	if got.Folder != folder || got.Name != "Fix the retries" || !got.LastActivity.Equal(now) {
 		t.Errorf("got %+v", got)
+	}
+}
+
+func TestNameCutInAnEmoji(t *testing.T) {
+	folder := t.TempDir()
+	m := newMachine(t)
+	m.converse(first, "-a-project", now)
+	fakeClaude(t, fmt.Sprintf(`cat <<'END'
+[{"sessionId": "%s", "cwd": "%s", "name": "Fix \ud83d"}]
+END`, first, folder))
+	got, err := m.finder.Active(t.Context(), anywhere)
+	if err != nil || got.ID != first {
+		t.Errorf("got %+v, %v", got, err)
+	}
+}
+
+func TestWrongConfigDirIsReported(t *testing.T) {
+	m := newMachine(t)
+	m.open(first, t.TempDir(), now)
+	m.finder.ConfigDir = filepath.Join(t.TempDir(), "missing")
+	if _, err := m.finder.Active(t.Context(), anywhere); err == nil || errors.Is(err, ErrNotFound) {
+		t.Errorf("got %v, want an error about the folder", err)
 	}
 }
 
@@ -260,7 +287,7 @@ func TestClaudeThatFails(t *testing.T) {
 	})
 	t.Run("never ends, and leaves a process behind", func(t *testing.T) {
 		started := filepath.Join(t.TempDir(), "started")
-		fakeClaude(t, fmt.Sprintf(`sleep 30 & touch '%s'; wait`, started))
+		fakeClaude(t, fmt.Sprintf(`sleep 12 & touch '%s'; wait`, started))
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		go func() {
@@ -280,6 +307,13 @@ func TestClaudeThatFails(t *testing.T) {
 			t.Errorf("it took %s", took)
 		}
 	})
+}
+
+func TestClaudeThatLeavesAProcessBehind(t *testing.T) {
+	fakeClaude(t, `echo '[]'; sleep 3 &`)
+	if _, err := (Finder{}).Active(t.Context(), anywhere); !errors.Is(err, ErrNotFound) {
+		t.Errorf("got %v, want the answer to be read", err)
+	}
 }
 
 func TestTokenIsNotGivenToClaude(t *testing.T) {

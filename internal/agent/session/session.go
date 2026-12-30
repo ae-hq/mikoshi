@@ -1,14 +1,16 @@
 // Package session finds the Claude Code sessions that are open on this machine,
 // and what each one works on. It never writes to their files.
+//
+// Its errors can contain paths: they are for the logs of this machine only.
 package session
 
 import (
 	"bytes"
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -32,8 +34,8 @@ var (
 // Session is an open session that a copy can be made of.
 type Session struct {
 	ID uuid.UUID
-	// Folder is where the session was started. It stays the same when the
-	// session runs "cd".
+	// Folder is where the session works. A "cd" in a command does not change it,
+	// but the session can move, for example to a worktree.
 	Folder string
 	// Name says what the session is about. It can be the first message of the
 	// person, so it must be filtered before it leaves the machine.
@@ -56,7 +58,8 @@ func (f Finder) Active(ctx context.Context, accept func(folder string) bool) (Se
 }
 
 // Find returns the open session with this ID. Claude Code gives it to the
-// commands that it runs, in CLAUDE_CODE_SESSION_ID.
+// commands that it runs, in CLAUDE_CODE_SESSION_ID. The session can be in any
+// folder, so the caller has to check it.
 func (f Finder) Find(ctx context.Context, id uuid.UUID) (Session, error) {
 	return f.latest(ctx, func(s Session) bool { return s.ID == id })
 }
@@ -88,10 +91,12 @@ func (f Finder) open(ctx context.Context) ([]Session, error) {
 		Cwd       string `json:"cwd"`
 		Name      string `json:"name"`
 	}
-	if err := json.Unmarshal(output, &entries); err != nil {
+	// A name cut in the middle of an emoji must not hide every session.
+	if err := json.Unmarshal(output, &entries, jsontext.AllowInvalidUTF8(true)); err != nil {
 		return nil, fmt.Errorf("read the answer of claude: %w", err)
 	}
 
+	projects := filepath.Join(f.ConfigDir, "projects")
 	var sessions []Session
 	for _, entry := range entries {
 		// The ID becomes the name of a file below, so it has to be a real one.
@@ -104,23 +109,24 @@ func (f Finder) open(ctx context.Context) ([]Session, error) {
 		}
 		// A session without a conversation cannot be copied. The copies that
 		// answer questions are in the list too, and this leaves them out.
-		lastActivity, err := f.lastActivity(id)
-		if errors.Is(err, fs.ErrNotExist) {
+		changed, err := lastActivity(projects, id)
+		if errors.Is(err, errNoConversation) {
 			continue
 		}
 		if err != nil {
 			return nil, err
 		}
-		sessions = append(sessions, Session{ID: id, Folder: entry.Cwd, Name: entry.Name, LastActivity: lastActivity})
+		sessions = append(sessions, Session{ID: id, Folder: entry.Cwd, Name: entry.Name, LastActivity: changed})
 	}
 	return sessions, nil
 }
 
+var errNoConversation = errors.New("this session has no conversation on the disk")
+
 // lastActivity returns when the conversation of a session last changed. The
 // folder is searched in every project, because the way Claude Code names them is
 // not documented.
-func (f Finder) lastActivity(id uuid.UUID) (time.Time, error) {
-	projects := filepath.Join(f.ConfigDir, "projects")
+func lastActivity(projects string, id uuid.UUID) (time.Time, error) {
 	folders, err := os.ReadDir(projects)
 	if err != nil {
 		return time.Time{}, err
@@ -133,7 +139,7 @@ func (f Finder) lastActivity(id uuid.UUID) (time.Time, error) {
 		}
 	}
 	if latest.IsZero() {
-		return time.Time{}, fs.ErrNotExist
+		return time.Time{}, errNoConversation
 	}
 	return latest, nil
 }
@@ -153,7 +159,8 @@ func run(ctx context.Context, name string, args ...string) ([]byte, error) {
 	command.Env = append(slices.DeleteFunc(command.Environ(), func(variable string) bool {
 		return strings.HasPrefix(variable, "GIT_") || strings.HasPrefix(variable, "MIKOSHI_")
 	}), "LC_ALL=C")
-	if err := command.Run(); err != nil {
+	// ErrWaitDelay means that the command succeeded, but left such a process.
+	if err := command.Run(); err != nil && !errors.Is(err, exec.ErrWaitDelay) {
 		if ctx.Err() != nil {
 			err = ctx.Err()
 		}
