@@ -58,6 +58,35 @@ files uploaded from outside the folder (2.1.316), tool results left on the disk
 A version older than the model of the session may answer with another model.
 2.1.259 did not know Sonnet 5.6 and used Opus.
 
+## Which session is copied
+
+`internal/agent/session` finds the sessions of a machine. Nothing uses it yet.
+
+It reads the open sessions from `claude agents --json`, which is the
+[supported way](https://code.claude.com/docs/en/agent-view) to do it, and applies
+one rule: **among the folders it may use, the session whose conversation changed
+last is the active one.** A `cd` in a command does not change the folder of a
+session, but entering a worktree does.
+
+These sessions are left out:
+
+- **A session without a conversation on the disk.** It cannot be copied. The
+  copies made by Mikoshi are among them: they are in the list too, but
+  `--no-session-persistence` leaves no conversation.
+- **A session whose folder was deleted.**
+
+The rule cannot tell who is at work. A session that runs alone in a loop can be
+newer than the one its owner types in, and a session that waits for a subagent
+looks inactive.
+
+The repository takes its name from the address of `origin`, so that it is the
+same for the whole team, and from its main folder when that address is missing or
+not understood. A worktree therefore has the name of its repository, not of its
+own folder.
+
+The name of a session says what it is about. It can be the first message of the
+person, so it has to go through the filter before it leaves the machine.
+
 ## The original is unchanged
 
 The checksum of the original transcript was compared before and after. For the
