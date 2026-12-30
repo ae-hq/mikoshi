@@ -25,7 +25,7 @@ var port = Variable{
 var databaseURL = Variable{
 	Name:        "DATABASE_URL",
 	Default:     "postgres://mikoshi@localhost:5480/mikoshi",
-	Description: "Address of the Postgres database. The default is the one that `make db` starts. Only `mikoshi migrate` uses it for now.",
+	Description: "Address of the Postgres database. The default is the one that `make db` starts.",
 }
 
 // Variables lists every environment variable Mikoshi reads.

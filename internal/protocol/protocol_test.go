@@ -164,6 +164,18 @@ func TestDecodeReadsAnErrorOfAnyVersion(t *testing.T) {
 	}
 }
 
+func TestDecodeNeverAnswersAnError(t *testing.T) {
+	for _, data := range []string{
+		`{"version":1,"type":"error"}`,
+		`{"version":1,"type":"error","id":"` + id + `"}`,
+		`{"version":9,"type":"error","id":"` + id + `","body":{"code":7}}`,
+	} {
+		if _, err := Decode([]byte(data)); !errors.Is(err, ErrUnreadableError) {
+			t.Errorf("Decode(%s) = %v, want ErrUnreadableError", data, err)
+		}
+	}
+}
+
 func TestEncodeRefusesWhatDecodeWouldRefuse(t *testing.T) {
 	thread := uuid.NewV7()
 	tests := map[string]Message{
@@ -211,6 +223,9 @@ func FuzzDecode(f *testing.F) {
 	f.Add([]byte(`{"version":2,"type":"hello"}`))
 	f.Fuzz(func(t *testing.T, data []byte) {
 		message, err := Decode(data)
+		if errors.Is(err, ErrUnreadableError) {
+			return
+		}
 		if err != nil {
 			var refusal Error
 			if !errors.As(err, &refusal) {

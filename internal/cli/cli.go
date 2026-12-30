@@ -9,9 +9,12 @@ import (
 	"net"
 	"strconv"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/madaagain/mikoshi/internal/config"
 	"github.com/madaagain/mikoshi/internal/server"
 	"github.com/madaagain/mikoshi/internal/server/database"
+	"github.com/madaagain/mikoshi/internal/server/database/store"
 	"github.com/madaagain/mikoshi/internal/version"
 )
 
@@ -101,6 +104,13 @@ func serve(ctx context.Context, env Env) error {
 	if err != nil {
 		return err
 	}
+	// The pool connects when it is first used, so the server starts without the
+	// database and recovers when it comes back.
+	pool, err := pgxpool.New(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
 	var listenConfig net.ListenConfig
 	listener, err := listenConfig.Listen(ctx, "tcp", ":"+strconv.Itoa(int(cfg.Port)))
 	if err != nil {
@@ -109,7 +119,7 @@ func serve(ctx context.Context, env Env) error {
 	if _, err := fmt.Fprintf(env.Stdout, "Listening on http://localhost:%d\n", cfg.Port); err != nil {
 		return err
 	}
-	return server.Serve(ctx, listener)
+	return server.Serve(ctx, listener, store.New(pool))
 }
 
 func migrate(ctx context.Context, env Env) error {

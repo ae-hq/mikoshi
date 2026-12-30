@@ -45,8 +45,9 @@ cp .env.example .env
 
 ## Create the database
 
-The server does not use its database yet, so you can skip this step. To see the
-tables, start Postgres with Docker and create them:
+The server starts without its database, but it needs one to check the token of a
+machine that connects. Nothing creates these tokens yet, so you can skip this
+step. To start Postgres with Docker and create the tables:
 
 ```sh
 make db

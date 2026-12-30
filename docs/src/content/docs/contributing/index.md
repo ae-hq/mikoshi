@@ -35,8 +35,8 @@ make dev
 The server runs on <http://localhost:8080>, the web app on
 <http://localhost:5173> and the docs on <http://localhost:4321/docs/>.
 `make storybook` opens the design system on <http://localhost:6006>. The server
-does not use the database yet. `make db` starts Postgres on port 5480 and creates
-its tables.
+starts without its database, but then no machine can connect. `make db` starts
+Postgres on port 5480 and creates its tables.
 
 ## Find your way around
 

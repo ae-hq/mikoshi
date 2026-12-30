@@ -12,9 +12,12 @@ import (
 	"github.com/madaagain/mikoshi/internal/version"
 )
 
-func TestEveryRouteAnswersJSON(t *testing.T) {
-	handler := Handler()
+func TestEveryRouteWithAnExampleAnswersJSON(t *testing.T) {
+	handler := newServer(nil).handler()
 	for _, route := range Routes() {
+		if route.Response == nil {
+			continue
+		}
 		t.Run(route.Method+" "+route.Path, func(t *testing.T) {
 			response := httptest.NewRecorder()
 			handler.ServeHTTP(response, httptest.NewRequestWithContext(t.Context(), route.Method, route.Path, nil))
@@ -30,7 +33,7 @@ func TestEveryRouteAnswersJSON(t *testing.T) {
 
 func TestVersionMatchesTheBuild(t *testing.T) {
 	response := httptest.NewRecorder()
-	Handler().ServeHTTP(response, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/version", nil))
+	newServer(nil).handler().ServeHTTP(response, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/version", nil))
 
 	var got version.Info
 	if err := json.Unmarshal(response.Body.Bytes(), &got); err != nil {
@@ -43,7 +46,7 @@ func TestVersionMatchesTheBuild(t *testing.T) {
 
 func TestDocsAreServedUnderTheirPrefix(t *testing.T) {
 	response := httptest.NewRecorder()
-	Handler().ServeHTTP(response, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/docs", nil))
+	newServer(nil).handler().ServeHTTP(response, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/docs", nil))
 	if got := response.Header().Get("Location"); got != "/docs/" {
 		t.Errorf("/docs redirects to %q, want /docs/", got)
 	}
@@ -57,7 +60,7 @@ func TestServeStopsWhenTheContextIsCanceled(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
-	go func() { done <- Serve(ctx, listener) }()
+	go func() { done <- Serve(ctx, listener, nil) }()
 
 	cancel()
 	select {

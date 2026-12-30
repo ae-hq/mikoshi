@@ -91,11 +91,18 @@ func apiPage(routes []server.Route) (string, error) {
 	var b strings.Builder
 	b.WriteString(header("HTTP API", "Every HTTP endpoint of the Mikoshi server.", "internal/server"))
 	for _, route := range routes {
+		fmt.Fprintf(&b, "\n## %s %s\n\n%s\n", route.Method, route.Path, route.Summary)
+		if route.Details != "" {
+			fmt.Fprintf(&b, "\n%s\n", route.Details)
+		}
+		if route.Response == nil {
+			continue
+		}
 		example, err := json.MarshalIndent(route.Response, "", "  ")
 		if err != nil {
 			return "", fmt.Errorf("example response of %s: %w", route.Path, err)
 		}
-		fmt.Fprintf(&b, "\n## %s %s\n\n%s\n\nExample response:\n\n```json\n%s\n```\n", route.Method, route.Path, route.Summary, example)
+		fmt.Fprintf(&b, "\nExample response:\n\n```json\n%s\n```\n", example)
 	}
 	return b.String(), nil
 }
@@ -104,8 +111,9 @@ func protocolPage(definitions []protocol.Definition, codes []protocol.CodeDescri
 	var b strings.Builder
 	b.WriteString(header("Protocol", "Every message between the server and the local program.", "internal/protocol"))
 	fmt.Fprintf(&b, `
-The server and the local program will talk with these messages. Nothing sends
-them yet.
+The server and the local program talk with these messages, over the connection of
+[GET /api/connect](../api/#get-apiconnect). For now, the server only sends
+`+"`hello` and `error`"+`, and the local program does not exist yet.
 
 ## Format
 
