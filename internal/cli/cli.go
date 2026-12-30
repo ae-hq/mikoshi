@@ -11,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/madaagain/mikoshi/internal/agent"
 	"github.com/madaagain/mikoshi/internal/config"
 	"github.com/madaagain/mikoshi/internal/server"
 	"github.com/madaagain/mikoshi/internal/server/database"
@@ -50,6 +51,15 @@ func Commands() []Command {
 			Summary:     "Update the database.",
 			Description: "Creates or updates the tables in the Postgres database at `DATABASE_URL`, then stops. It is safe to run again.",
 			run:         migrate,
+		},
+		{
+			Name:    "connect",
+			Summary: "Connect this machine to the server.",
+			Description: "Keeps this machine connected to the server at `MIKOSHI_SERVER_URL` with its `MIKOSHI_TOKEN`, " +
+				"and stops cleanly on Ctrl+C or SIGTERM. It does not answer questions yet.\n\n" +
+				"When the connection is lost, it connects again by itself, after a delay that grows from one second to one minute. " +
+				"It stops when the server refuses the token, or uses another version of the protocol.",
+			run: connect,
 		},
 		{
 			Name:        "version",
@@ -100,7 +110,7 @@ func printVersion(_ context.Context, env Env) error {
 }
 
 func serve(ctx context.Context, env Env) error {
-	cfg, err := config.Load(env.Getenv)
+	cfg, err := config.LoadServer(env.Getenv)
 	if err != nil {
 		return err
 	}
@@ -122,8 +132,23 @@ func serve(ctx context.Context, env Env) error {
 	return server.Serve(ctx, listener, store.New(pool))
 }
 
+func connect(ctx context.Context, env Env) error {
+	cfg, err := config.LoadAgent(env.Getenv)
+	if err != nil {
+		return err
+	}
+	if _, err := fmt.Fprintf(env.Stdout, "Connecting to %s\n", cfg.ServerURL); err != nil {
+		return err
+	}
+	err = agent.Program{ServerURL: cfg.ServerURL, Token: cfg.Token}.Run(ctx)
+	if errors.Is(err, agent.ErrTokenRefused) {
+		return fmt.Errorf("%w. Set MIKOSHI_TOKEN to a valid token, then run \"mikoshi connect\" again", err)
+	}
+	return err
+}
+
 func migrate(ctx context.Context, env Env) error {
-	cfg, err := config.Load(env.Getenv)
+	cfg, err := config.LoadServer(env.Getenv)
 	if err != nil {
 		return err
 	}

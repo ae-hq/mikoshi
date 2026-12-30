@@ -1,4 +1,5 @@
-// Package config declares every environment variable Mikoshi reads.
+// Package config declares every environment variable Mikoshi reads, except the
+// ones that the Go standard library handles, such as HTTPS_PROXY.
 //
 // It is the only package that knows variable names. The environment reference
 // in the docs and the .env.example file are generated from Variables.
@@ -6,7 +7,10 @@ package config
 
 import (
 	"fmt"
+	"net"
+	"net/url"
 	"strconv"
+	"strings"
 )
 
 // Variable describes one environment variable.
@@ -28,24 +32,80 @@ var databaseURL = Variable{
 	Description: "Address of the Postgres database. The default is the one that `make db` starts.",
 }
 
-// Variables lists every environment variable Mikoshi reads.
-func Variables() []Variable {
-	return []Variable{port, databaseURL}
+var serverURL = Variable{
+	Name:        "MIKOSHI_SERVER_URL",
+	Description: "Address of the server for `mikoshi connect`, for example https://mikoshi.example.com. It must use HTTPS, except on the same machine.",
 }
 
-// Config holds the parsed environment.
-type Config struct {
+var token = Variable{
+	Name:        "MIKOSHI_TOKEN",
+	Description: "Secret token of this machine for `mikoshi connect`. Nothing creates tokens yet.",
+}
+
+// Variables lists every environment variable Mikoshi reads.
+func Variables() []Variable {
+	return []Variable{port, databaseURL, serverURL, token}
+}
+
+// Server holds the environment of the server.
+type Server struct {
 	Port        uint16
 	DatabaseURL string
 }
 
-// Load reads the configuration through getenv, usually os.Getenv.
-func Load(getenv func(string) string) (Config, error) {
+// LoadServer reads the configuration through getenv, usually os.Getenv.
+func LoadServer(getenv func(string) string) (Server, error) {
 	parsedPort, err := strconv.ParseUint(port.value(getenv), 10, 16)
 	if err != nil || parsedPort == 0 {
-		return Config{}, fmt.Errorf("%s must be a port number between 1 and 65535", port.Name)
+		return Server{}, fmt.Errorf("%s must be a port number between 1 and 65535", port.Name)
 	}
-	return Config{Port: uint16(parsedPort), DatabaseURL: databaseURL.value(getenv)}, nil
+	return Server{Port: uint16(parsedPort), DatabaseURL: databaseURL.value(getenv)}, nil
+}
+
+// Agent holds the environment of the local program.
+type Agent struct {
+	ServerURL string
+	Token     string
+}
+
+// LoadAgent reads the configuration through getenv, usually os.Getenv. Its
+// errors never contain the values, which can be secret.
+func LoadAgent(getenv func(string) string) (Agent, error) {
+	agent := Agent{ServerURL: serverURL.value(getenv), Token: token.value(getenv)}
+	// A default address could send the token to another program of this machine.
+	if agent.ServerURL == "" {
+		return Agent{}, fmt.Errorf("%s is missing", serverURL.Name)
+	}
+	if err := checkServerURL(agent.ServerURL); err != nil {
+		return Agent{}, err
+	}
+	if agent.Token == "" {
+		return Agent{}, fmt.Errorf("%s is missing", token.Name)
+	}
+	if strings.ContainsFunc(agent.Token, func(r rune) bool { return r <= ' ' || r > '~' }) {
+		return Agent{}, fmt.Errorf("%s must not contain spaces or special characters", token.Name)
+	}
+	return agent, nil
+}
+
+// checkServerURL refuses the addresses that would expose the token.
+func checkServerURL(address string) error {
+	parsed, err := url.Parse(address)
+	if err != nil || parsed.Hostname() == "" || (parsed.Scheme != "https" && parsed.Scheme != "http") {
+		return fmt.Errorf("%s must be an address such as https://mikoshi.example.com", serverURL.Name)
+	}
+	if port := parsed.Port(); port != "" {
+		if number, err := strconv.ParseUint(port, 10, 16); err != nil || number == 0 {
+			return fmt.Errorf("the port of %s must be between 1 and 65535", serverURL.Name)
+		}
+	}
+	if parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
+		return fmt.Errorf("%s must not contain a password, a query or a fragment", serverURL.Name)
+	}
+	if parsed.Scheme == "http" && parsed.Hostname() != "localhost" && !net.ParseIP(parsed.Hostname()).IsLoopback() {
+		return fmt.Errorf("%s must use HTTPS, or anyone on the network could read the token", serverURL.Name)
+	}
+	return nil
 }
 
 func (v Variable) value(getenv func(string) string) string {

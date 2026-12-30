@@ -3,9 +3,12 @@ package cli
 import (
 	"bytes"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
+	"github.com/madaagain/mikoshi/internal/agent"
 	"github.com/madaagain/mikoshi/internal/version"
 )
 
@@ -61,5 +64,23 @@ func TestMigrateHidesThePasswordWhenItFails(t *testing.T) {
 		if strings.Contains(err.Error()+stdout.String(), "hidden") {
 			t.Errorf("the password is printed: %v", err)
 		}
+	}
+}
+
+func TestConnectSaysWhatToDoWhenTheTokenIsRefused(t *testing.T) {
+	httpServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("WWW-Authenticate", "Bearer")
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	defer httpServer.Close()
+	var stdout bytes.Buffer
+	err := Run(t.Context(), []string{"connect"}, Env{Stdout: &stdout, Getenv: func(name string) string {
+		return map[string]string{"MIKOSHI_SERVER_URL": httpServer.URL, "MIKOSHI_TOKEN": "hidden"}[name]
+	}})
+	if !errors.Is(err, agent.ErrTokenRefused) || !strings.Contains(err.Error(), "Set MIKOSHI_TOKEN") {
+		t.Fatalf("Run() = %v, want it to say that the token is refused and what to do", err)
+	}
+	if strings.Contains(err.Error()+stdout.String(), "hidden") {
+		t.Errorf("the token is printed: %v, %s", err, &stdout)
 	}
 }

@@ -7,8 +7,8 @@ editUrl: false
 <!-- Generated from internal/protocol by "make generate". Do not edit. -->
 
 The server and the local program talk with these messages, over the connection of
-[GET /api/connect](../api/#get-apiconnect). For now, the server only sends
-`hello` and `error`, and the local program does not exist yet.
+[GET /api/connect](../api/#get-apiconnect). For now, both sides only send
+`hello` and `error`.
 
 ## Format
 

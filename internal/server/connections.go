@@ -10,6 +10,8 @@ import (
 	"uuid"
 
 	"github.com/coder/websocket"
+
+	"github.com/madaagain/mikoshi/internal/protocol"
 )
 
 // closeTimeout is how long a client has to agree to the end of its connection.
@@ -28,10 +30,10 @@ var (
 	stopping    = closure{websocket.StatusGoingAway, "the server is stopping"}
 	tooBig      = closure{websocket.StatusMessageTooBig, "the message is over the maximum size"}
 	uncheckable = closure{websocket.StatusTryAgainLater, "the token cannot be checked for now"}
-	// The codes from 4000 are free for applications. These follow the HTTP ones.
-	revoked            = closure{4401, "the token is no longer valid"}
-	replaced           = closure{4409, "the machine opened another connection"}
-	unsupportedVersion = closure{4426, "the version of the protocol is not supported"}
+
+	revoked            = closure{protocol.CloseRevoked, "the token is no longer valid"}
+	replaced           = closure{protocol.CloseReplaced, "the machine opened another connection"}
+	unsupportedVersion = closure{protocol.CloseUnsupportedVersion, "the version of the protocol is not supported"}
 )
 
 // connection is the open WebSocket of a machine.

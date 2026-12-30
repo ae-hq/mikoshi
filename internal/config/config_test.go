@@ -1,8 +1,11 @@
 package config
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
-func TestLoad(t *testing.T) {
+func TestLoadServer(t *testing.T) {
 	tests := map[string]struct {
 		port    string
 		want    uint16
@@ -17,14 +20,14 @@ func TestLoad(t *testing.T) {
 	}
 	for name, test := range tests {
 		t.Run(name, func(t *testing.T) {
-			got, err := Load(func(name string) string {
+			got, err := LoadServer(func(name string) string {
 				if name == "PORT" {
 					return test.port
 				}
 				return ""
 			})
 			if (err != nil) != test.wantErr {
-				t.Fatalf("Load() error = %v, wantErr %v", err, test.wantErr)
+				t.Fatalf("LoadServer() error = %v, wantErr %v", err, test.wantErr)
 			}
 			if got.Port != test.want {
 				t.Errorf("Port = %d, want %d", got.Port, test.want)
@@ -33,9 +36,9 @@ func TestLoad(t *testing.T) {
 	}
 }
 
-func TestLoadReadsTheDatabaseURL(t *testing.T) {
+func TestLoadServerReadsTheDatabaseURL(t *testing.T) {
 	const want = "postgres://db.internal/mikoshi"
-	got, err := Load(func(name string) string {
+	got, err := LoadServer(func(name string) string {
 		if name == "DATABASE_URL" {
 			return want
 		}
@@ -46,5 +49,53 @@ func TestLoadReadsTheDatabaseURL(t *testing.T) {
 	}
 	if got.DatabaseURL != want {
 		t.Errorf("DatabaseURL = %q, want %q", got.DatabaseURL, want)
+	}
+}
+
+func TestLoadAgent(t *testing.T) {
+	const secret = "s3cret"
+	tests := map[string]struct {
+		url, token string
+		want       string // The server. Empty when the configuration is refused.
+	}{
+		"https":                    {"https://mikoshi.example.com", secret, "https://mikoshi.example.com"},
+		"https with a path":        {"https://example.com/mikoshi/", secret, "https://example.com/mikoshi/"},
+		"http on this machine":     {"http://127.0.0.1:3000", secret, "http://127.0.0.1:3000"},
+		"http on this machine, v6": {"http://[::1]:3000", secret, "http://[::1]:3000"},
+
+		"http elsewhere":          {"http://mikoshi.example.com", secret, ""},
+		"http on the network":     {"http://192.168.1.20:8080", secret, ""},
+		"http on every interface": {"http://0.0.0.0:8080", secret, ""},
+		"name like localhost":     {"http://localhost.example.com", secret, ""},
+		"localhost as a user":     {"http://localhost@example.com", secret, ""},
+		"address like loopback":   {"http://127.0.0.1.example.com", secret, ""},
+		"other scheme":            {"ws://localhost:8080", secret, ""},
+		"no scheme":               {"mikoshi.example.com", secret, ""},
+		"no host":                 {"https:///path", secret, ""},
+		"not an address":          {"https://user:s3cret@%zz", secret, ""},
+		"password":                {"https://user:s3cret@example.com", secret, ""},
+		"token in the query":      {"https://example.com?token=s3cret", secret, ""},
+		"fragment":                {"https://example.com#s3cret", secret, ""},
+		"port 0":                  {"https://example.com:0", secret, ""},
+		"port too high":           {"https://example.com:65536", secret, ""},
+		"missing":                 {"", secret, ""},
+
+		"no token":              {"https://example.com", "", ""},
+		"token with a new line": {"https://example.com", secret + "\n", ""},
+		"token with a space":    {"https://example.com", "Bearer " + secret, ""},
+		"token with an accent":  {"https://example.com", secret + "é", ""},
+	}
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			got, err := LoadAgent(func(name string) string {
+				return map[string]string{"MIKOSHI_SERVER_URL": test.url, "MIKOSHI_TOKEN": test.token}[name]
+			})
+			if got.ServerURL != test.want || (err == nil) != (test.want != "") {
+				t.Errorf("LoadAgent() = %q, %v, want %q", got.ServerURL, err, test.want)
+			}
+			if err != nil && strings.Contains(err.Error(), secret) {
+				t.Errorf("the secret is in the error: %v", err)
+			}
+		})
 	}
 }

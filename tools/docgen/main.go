@@ -112,8 +112,8 @@ func protocolPage(definitions []protocol.Definition, codes []protocol.CodeDescri
 	b.WriteString(header("Protocol", "Every message between the server and the local program.", "internal/protocol"))
 	fmt.Fprintf(&b, `
 The server and the local program talk with these messages, over the connection of
-[GET /api/connect](../api/#get-apiconnect). For now, the server only sends
-`+"`hello` and `error`"+`, and the local program does not exist yet.
+[GET /api/connect](../api/#get-apiconnect). For now, both sides only send
+`+"`hello` and `error`"+`.
 
 ## Format
 
@@ -179,8 +179,13 @@ func environmentPage(variables []config.Variable) string {
 	b.WriteString(header("Environment variables", "Every environment variable Mikoshi reads.", "internal/config"))
 	b.WriteString("\n| Name | Default | Description |\n| --- | --- | --- |\n")
 	for _, variable := range variables {
-		fmt.Fprintf(&b, "| `%s` | `%s` | %s |\n", variable.Name, variable.Default, variable.Description)
+		value := "None"
+		if variable.Default != "" {
+			value = "`" + variable.Default + "`"
+		}
+		fmt.Fprintf(&b, "| `%s` | %s | %s |\n", variable.Name, value, variable.Description)
 	}
+	b.WriteString("\n`mikoshi connect` also goes through the proxy given by the standard `HTTPS_PROXY`\nand `NO_PROXY` variables.\n")
 	return b.String()
 }
 

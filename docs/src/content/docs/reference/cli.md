@@ -22,6 +22,16 @@ Creates or updates the tables in the Postgres database at `DATABASE_URL`, then s
 mikoshi migrate
 ```
 
+## mikoshi connect
+
+Keeps this machine connected to the server at `MIKOSHI_SERVER_URL` with its `MIKOSHI_TOKEN`, and stops cleanly on Ctrl+C or SIGTERM. It does not answer questions yet.
+
+When the connection is lost, it connects again by itself, after a delay that grows from one second to one minute. It stops when the server refuses the token, or uses another version of the protocol.
+
+```sh
+mikoshi connect
+```
+
 ## mikoshi version
 
 Prints the version and the commit this binary was built from.
