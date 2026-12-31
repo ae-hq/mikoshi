@@ -3,7 +3,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"os"
 	"os/signal"
@@ -36,12 +35,8 @@ func run() int {
 	defer stop()
 
 	err := cli.Run(ctx, os.Args[1:], cli.Env{Stdout: os.Stdout, Getenv: os.Getenv, Home: home})
-	if err == nil {
-		return 0
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "mikoshi:", err)
 	}
-	fmt.Fprintln(os.Stderr, "mikoshi:", err)
-	if errors.Is(err, cli.ErrUsage) {
-		return 2
-	}
-	return 1
+	return cli.ExitCodeOf(err)
 }

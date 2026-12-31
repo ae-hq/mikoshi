@@ -92,11 +92,13 @@ type Database interface {
 	FindActiveMachine(ctx context.Context, tokenHash []byte) (store.Machine, error)
 	ListTeams(ctx context.Context, userID uuid.UUID) ([]store.ListTeamsRow, error)
 	IsTeamMember(ctx context.Context, arg store.IsTeamMemberParams) (bool, error)
-	// These four are described in the database package.
+	ListTeammates(ctx context.Context, arg store.ListTeammatesParams) ([]store.ListTeammatesRow, error)
+	// These five are described in the database package.
 	Accept(ctx context.Context, from store.Machine, message protocol.Message) (recipient uuid.UUID, err error)
 	Next(ctx context.Context, to store.Machine, takesQuestions bool) (protocol.Message, error)
 	Delivered(ctx context.Context, to store.Machine, message uuid.UUID) error
 	Expire(ctx context.Context, before time.Time) (askers []uuid.UUID, err error)
+	Thread(ctx context.Context, person, team, id uuid.UUID, before *uuid.UUID) (protocol.Thread, error)
 }
 
 // connect keeps a machine online until one of the two sides ends the connection.

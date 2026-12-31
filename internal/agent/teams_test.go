@@ -44,12 +44,12 @@ func TestTeams(t *testing.T) {
 			err:    "302",
 		},
 		"older server": {answer: http.NotFound, err: "404"},
-		"not JSON":     {answer: func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("<html>")) }, err: "read the teams"},
+		"not JSON":     {answer: func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("<html>")) }, err: "read the answer"},
 		"endless": {
 			answer: func(w http.ResponseWriter, _ *http.Request) {
-				_, _ = w.Write([]byte(`{"teams":[` + strings.Repeat(" ", 2*maxTeamsSize) + `]}`))
+				_, _ = w.Write([]byte(`{"teams":[` + strings.Repeat(" ", 2*maxReadSize) + `]}`))
 			},
-			err: "read the teams",
+			err: "read the answer",
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

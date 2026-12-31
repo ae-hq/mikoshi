@@ -88,6 +88,10 @@ func cliPage(commands []cli.Command) string {
 		usage := strings.TrimSpace(command.Name + " " + command.Arguments)
 		fmt.Fprintf(&b, "\n## mikoshi %s\n\n%s\n\n```sh\nmikoshi %s\n```\n", command.Name, command.Description, usage)
 	}
+	b.WriteString("\n## Exit codes\n\nA command that succeeds returns 0. Otherwise, it prints what to do next and returns:\n\n| Code | Meaning |\n| --- | --- |\n")
+	for _, code := range cli.ExitCodes() {
+		fmt.Fprintf(&b, "| %d | %s |\n", code.Code, code.Description)
+	}
 	return b.String()
 }
 

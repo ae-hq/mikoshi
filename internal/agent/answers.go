@@ -144,7 +144,7 @@ func (p *Program) cancel(id uuid.UUID) {
 
 // resume starts again the questions that a previous run left.
 func (p *Program) resume(ctx context.Context) {
-	entries, err := os.ReadDir(p.folder())
+	entries, err := os.ReadDir(p.questions())
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		slog.Error("read the questions of the last run", "error", err)
 	}
@@ -175,20 +175,20 @@ type saved struct {
 	Answer   jsontext.Value `json:"answer,omitzero"`
 }
 
-// folder is where the questions of this machine are. An answer must never go to another
+// questions is where the questions of this machine are. An answer must never go to another
 // server, or to the teams of another person.
-func (p *Program) folder() string {
+func (p *Program) questions() string {
 	hash := sha256.Sum256([]byte(strings.TrimRight(p.ServerURL, "/") + "\n" + p.Token))
-	return filepath.Join(p.Pending, hex.EncodeToString(hash[:16]))
+	return filepath.Join(p.Folder, "questions", hex.EncodeToString(hash[:16]))
 }
 
 // onDisk uses the folder of the questions, and nothing outside of it: the names of the
 // files come from another machine.
 func (p *Program) onDisk(use func(*os.Root) error) error {
-	if err := os.MkdirAll(p.folder(), 0o700); err != nil {
+	if err := os.MkdirAll(p.questions(), 0o700); err != nil {
 		return err
 	}
-	disk, err := os.OpenRoot(p.folder())
+	disk, err := os.OpenRoot(p.questions())
 	if err != nil {
 		return err
 	}

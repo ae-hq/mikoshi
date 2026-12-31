@@ -6,7 +6,7 @@ package server
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"net"
 	"net/http"
@@ -74,7 +74,39 @@ func Routes() []Route {
 			Response: protocol.Teams{Teams: []protocol.Team{{ID: uuid.MustParse("0197a3c2-8d40-7f16-b7c5-2e9f4a6b8d03"), Name: "Payments"}}},
 			handler:  (*server).teams,
 		},
+		{
+			Method:   http.MethodGet,
+			Path:     protocol.TeammatesPath,
+			Summary:  "Lists the other people of a team.",
+			Details:  teammatesDetails,
+			Response: protocol.Teammates{Teammates: []protocol.Teammate{{Username: "bob", Online: true}, {Username: "carol"}}},
+			handler:  (*server).teammates,
+		},
+		{
+			Method:   http.MethodGet,
+			Path:     protocol.ThreadPath,
+			Summary:  "Returns the messages of a thread to one of its two people.",
+			Details:  threadDetails,
+			Response: exampleThread,
+			handler:  (*server).thread,
+		},
 	}
+}
+
+var exampleThread = protocol.Thread{
+	ID: uuid.MustParse("0197a3c4-1b7e-7d02-9a51-c04b8e6f2d17"), Teammate: "bob", State: protocol.StateCompleted,
+	Messages: []protocol.ThreadMessage{
+		{
+			ID: uuid.MustParse("0197a3c4-1b7e-7d02-9a51-c04b8e6f2d18"), Question: uuid.MustParse("0197a3c4-1b7e-7d02-9a51-c04b8e6f2d18"),
+			From: "alice", State: protocol.StateSubmitted, Parts: []protocol.Part{{Text: "Why 7 retries?"}},
+			At: time.Date(2026, 12, 31, 9, 0, 0, 0, time.UTC),
+		},
+		{
+			ID: uuid.MustParse("0197a3c4-5e90-7a3b-8c66-1f2d7b9e4a05"), Question: uuid.MustParse("0197a3c4-1b7e-7d02-9a51-c04b8e6f2d18"),
+			From: "bob", State: protocol.StateCompleted, Parts: []protocol.Part{{Text: "The bank asks for it."}},
+			At: time.Date(2026, 12, 31, 9, 0, 20, 0, time.UTC),
+		},
+	},
 }
 
 type health struct {
@@ -142,5 +174,5 @@ func Serve(ctx context.Context, listener net.Listener, database Database, questi
 func writeJSON(w http.ResponseWriter, body any) {
 	w.Header().Set("Content-Type", "application/json")
 	// The status line is already sent, so a failed write cannot be reported.
-	_ = json.NewEncoder(w).Encode(body)
+	_ = json.MarshalWrite(w, body)
 }

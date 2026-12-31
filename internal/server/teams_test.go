@@ -11,6 +11,7 @@ import (
 	"uuid"
 
 	"github.com/madaagain/mikoshi/internal/protocol"
+	"github.com/madaagain/mikoshi/internal/server/database/store"
 )
 
 func teamsRequest(t *testing.T, server, token string) *http.Request {
@@ -54,6 +55,49 @@ func TestAMachineOnlySeesTheTeamsOfItsOwner(t *testing.T) {
 	}
 	database.fail(errors.New("the secret address of the database"))
 	if got := get("alice"); got.Code != http.StatusServiceUnavailable || strings.Contains(got.Body.String(), "secret") {
+		t.Errorf("broken database: %d %s, want 503 without the cause", got.Code, got.Body)
+	}
+}
+
+func TestTheTeammatesOfATeam(t *testing.T) {
+	database := &fakeDatabase{tokens: map[string]uuid.UUID{"alice": uuid.New(), "bob": uuid.New(), "carol": uuid.New()}}
+	team := database.join("alice")
+	database.members[store.IsTeamMemberParams{TeamID: team, UserID: database.tokens["bob"]}] = true
+	s := newServer(database)
+	get := func(token, path string) *httptest.ResponseRecorder {
+		t.Helper()
+		request := teamsRequest(t, "", token)
+		request.URL.Path = path
+		recorder := httptest.NewRecorder()
+		s.handler().ServeHTTP(recorder, request)
+		return recorder
+	}
+	path := strings.Replace(protocol.TeammatesPath, "{team}", team.String(), 1)
+	if got := strings.TrimSpace(get("alice", path).Body.String()); got != `{"teammates":[{"username":"teammate","online":false}]}` {
+		t.Errorf("teammates = %s, want bob offline", got)
+	}
+	bob := database.tokens["bob"]
+	s.connections.online[bob] = &connection{machine: store.Machine{ID: bob, UserID: bob}}
+	if got := get("alice", path).Body.String(); !strings.Contains(got, `"online":true`) {
+		t.Errorf("teammates = %s, want bob online", got)
+	}
+	for _, test := range []struct {
+		token, path string
+		status      int
+	}{
+		{"unknown", path, http.StatusUnauthorized},
+		{"carol", path, http.StatusNotFound},
+		{"alice", "/api/teams/" + uuid.New().String() + "/teammates", http.StatusNotFound},
+		{"alice", "/api/teams/nope/teammates", http.StatusNotFound},
+		{"alice", "/api/teams/" + team.String() + "/threads/nope", http.StatusNotFound},
+		{"unknown", "/api/teams/" + team.String() + "/threads/" + uuid.New().String(), http.StatusUnauthorized},
+	} {
+		if got := get(test.token, test.path); got.Code != test.status {
+			t.Errorf("%s with the token of %s: status %d, want %d", test.path, test.token, got.Code, test.status)
+		}
+	}
+	database.fail(errors.New("the secret address of the database"))
+	if got := get("alice", path); got.Code != http.StatusServiceUnavailable || strings.Contains(got.Body.String(), "secret") {
 		t.Errorf("broken database: %d %s, want 503 without the cause", got.Code, got.Body)
 	}
 }

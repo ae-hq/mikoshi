@@ -164,6 +164,23 @@ func (f *fakeDatabase) ListTeams(_ context.Context, person uuid.UUID) ([]store.L
 	return teams, f.err
 }
 
+func (f *fakeDatabase) ListTeammates(_ context.Context, asked store.ListTeammatesParams) ([]store.ListTeammatesRow, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var teammates []store.ListTeammatesRow
+	for member := range f.members {
+		if member.TeamID == asked.TeamID && member.UserID != asked.PersonID {
+			teammates = append(teammates, store.ListTeammatesRow{ID: member.UserID, Username: "teammate"})
+		}
+	}
+	return teammates, f.err
+}
+
+// Thread knows no rule. The real ones are tested with the database.
+func (f *fakeDatabase) Thread(_ context.Context, _, _, id uuid.UUID, _ *uuid.UUID) (protocol.Thread, error) {
+	return protocol.Thread{ID: id}, nil
+}
+
 // join adds the owner of a token to a new team, and returns the ID of the team.
 func (f *fakeDatabase) join(token string) uuid.UUID {
 	f.mu.Lock()

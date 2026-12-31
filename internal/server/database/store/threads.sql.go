@@ -198,6 +198,59 @@ func (q *Queries) FindThread(ctx context.Context, id uuid.UUID) (Thread, error) 
 	return i, err
 }
 
+const findThreadOf = `-- name: FindThreadOf :one
+select threads.id, teammate.username as teammate, (
+  select questions.state from questions where questions.thread_id = threads.id
+  order by questions.created_at desc, questions.id desc limit 1
+)::text as state
+from threads
+join team_members on team_members.team_id = threads.team_id and team_members.user_id = $1
+join users teammate on teammate.id = case threads.asker_id
+  when $1 then threads.answerer_id else threads.asker_id
+end
+where threads.id = $2 and threads.team_id = $3 and $1 in (threads.asker_id, threads.answerer_id)
+`
+
+type FindThreadOfParams struct {
+	PersonID uuid.UUID
+	ID       uuid.UUID
+	TeamID   uuid.UUID
+}
+
+type FindThreadOfRow struct {
+	ID       uuid.UUID
+	Teammate string
+	State    string
+}
+
+// FindThreadOf returns a thread of a team to one of its two people, as long as they
+// are in the team, with the state of its last question.
+func (q *Queries) FindThreadOf(ctx context.Context, arg FindThreadOfParams) (FindThreadOfRow, error) {
+	row := q.db.QueryRow(ctx, findThreadOf, arg.PersonID, arg.ID, arg.TeamID)
+	var i FindThreadOfRow
+	err := row.Scan(&i.ID, &i.Teammate, &i.State)
+	return i, err
+}
+
+const isInThread = `-- name: IsInThread :one
+select exists (
+  select from messages join questions on questions.id = messages.question_id
+  where messages.id = $1 and questions.thread_id = $2
+)
+`
+
+type IsInThreadParams struct {
+	ID       uuid.UUID
+	ThreadID uuid.UUID
+}
+
+func (q *Queries) IsInThread(ctx context.Context, arg IsInThreadParams) (bool, error) {
+	row := q.db.QueryRow(ctx, isInThread, arg.ID, arg.ThreadID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const isKnownMessage = `-- name: IsKnownMessage :one
 select exists (
   select from messages
@@ -223,6 +276,64 @@ func (q *Queries) IsKnownMessage(ctx context.Context, arg IsKnownMessageParams) 
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const listLastMessages = `-- name: ListLastMessages :many
+select messages.id, messages.question_id, sender.username as sender, messages.state, messages.parts, messages.created_at
+from messages
+join questions on questions.id = messages.question_id
+left join users sender on sender.id = messages.sender_id
+where questions.thread_id = $1 and messages.state <> 'working' and (
+  $2::uuid is null or (messages.created_at, messages.id) < (
+    select older.created_at, older.id from messages older where older.id = $2
+  )
+)
+order by messages.created_at desc, messages.id desc
+limit $3
+`
+
+type ListLastMessagesParams struct {
+	ThreadID uuid.UUID
+	Before   *uuid.UUID
+	Count    int32
+}
+
+type ListLastMessagesRow struct {
+	ID         uuid.UUID
+	QuestionID uuid.UUID
+	Sender     *string
+	State      string
+	Parts      []byte
+	CreatedAt  time.Time
+}
+
+// ListLastMessages returns the last messages of a thread, the newest first, or the
+// ones before a message. The start of the work on a question says nothing to a reader.
+func (q *Queries) ListLastMessages(ctx context.Context, arg ListLastMessagesParams) ([]ListLastMessagesRow, error) {
+	rows, err := q.db.Query(ctx, listLastMessages, arg.ThreadID, arg.Before, arg.Count)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListLastMessagesRow
+	for rows.Next() {
+		var i ListLastMessagesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.QuestionID,
+			&i.Sender,
+			&i.State,
+			&i.Parts,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listMessages = `-- name: ListMessages :many

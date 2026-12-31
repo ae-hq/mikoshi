@@ -61,7 +61,7 @@ func (n *network) start(t *testing.T) (done <-chan error, stop func()) {
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 	ended := make(chan error, 1)
-	program := &Program{ServerURL: "http://mikoshi.test", Token: token, Pending: t.TempDir(), dialer: n.dial}
+	program := &Program{ServerURL: "http://mikoshi.test", Token: token, Folder: t.TempDir(), dialer: n.dial}
 	go func() { ended <- program.Run(ctx) }()
 	return ended, cancel
 }
