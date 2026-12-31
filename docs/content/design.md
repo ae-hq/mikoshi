@@ -42,6 +42,7 @@ from version 1.0, so that agents from outside can join later.
 | Message that continues a task         | `detail`                                                  |
 | Status update, cancellation           | `update`                                                  |
 | Artifact, the result of a task        | The parts of an `update` that says `completed`            |
+| Tenant                                | A team, which every question names                        |
 | Part                                  | A part. Only text exists for now, and the rest is refused |
 | The task returned to the one who asks | `ack`: the server has stored the message                  |
 | Errors                                | `error`, with our own codes                               |
@@ -104,6 +105,10 @@ This works in both directions: a question from one team is never answered by a
 session that works for another. It has a limit: a session that has read files of
 two teams can mix them.
 
+Each question and each status names its team, and the server checks every time
+that the sender is still in it. It answers the same thing for a team that does not
+exist and for a team that the sender is not in.
+
 ## Commands for agents
 
 Agents use the command line: `mikoshi team`, `ask`, `read`, `reply` and `close`.
@@ -138,7 +143,7 @@ Claude Code comes first, then Codex.
 | Shared messages     | `internal/protocol`        | [Format](../reference/protocol/) defined, barely used |
 | Web app             | `apps/web`                 | One static page                                       |
 | Design system       | `packages/ui`              | First components                                      |
-| Database (Postgres) | `internal/server/database` | Tables, only used to check the tokens of machines     |
+| Database (Postgres) | `internal/server/database` | Tables, only used to check machines and their teams   |
 
 The server and the local program ship as one binary, which will also contain the
 web app.

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"uuid"
 
 	"github.com/coder/websocket"
 	"github.com/jackc/pgx/v5"
@@ -22,7 +23,8 @@ import (
 )
 
 const (
-	// A machine that disappears is offline after both of these at most.
+	// A machine that disappears is offline after both of these, or once the messages
+	// that it sent before are handled.
 	pingInterval = 30 * time.Second
 	pingTimeout  = 10 * time.Second
 
@@ -49,13 +51,17 @@ your own machine, always connect over TLS.
 | 503 | The server is stopping, or cannot check the token. Try again later. |
 
 Both sides then exchange the messages of the [protocol](../protocol/). For now,
-the server says `+"`hello`"+`, answers an invalid message with an `+"`error`"+`, and
-ignores the others.
+the server says `+"`hello`"+`, answers a message that it refuses with an
+`+"`error`"+`, and ignores the others.
+
+A machine belongs to a person, and one connection serves all their teams. Each
+message that names a team is refused unless the person is in it at that moment.
 
 Every %d seconds, the server sends a ping, waits at most %d seconds for a sign of
 life, and checks the token again. A machine that disappears is therefore offline
-after %d seconds at most. A machine has one connection at a time: a new one
-replaces the previous one.
+after %d seconds at most, unless the server is still busy with the messages that
+it sent before. A machine has one connection at a time: a new one replaces the
+previous one.
 
 When the server decides to close the connection, it gives one of these codes. A
 machine that is silent, too slow to read, or that breaks the rules of WebSocket
@@ -65,7 +71,7 @@ is cut off without one of them.
 | --- | --- |
 | %d | The server is stopping. Connect again later. |
 | %d | A message is over the maximum size. |
-| %d | The token could not be checked for %d minutes. Connect again later. |
+| %d | The token could not be checked for %d minutes, or a message could not be checked. Connect again later. |
 | %d | The token was revoked. Connecting again is useless. |
 | %d | The same machine opened another connection. |
 | %d | The version of the protocol is not supported. |`,
@@ -73,10 +79,12 @@ is cut off without one of them.
 	stopping.code, tooBig.code, uncheckable.code, int(checkLimit.Minutes()),
 	revoked.code, replaced.code, unsupportedVersion.code)
 
-// Machines finds the machine that owns a token.
-type Machines interface {
+// Database is what the server reads.
+type Database interface {
 	// FindActiveMachine returns pgx.ErrNoRows when the token is unknown or revoked.
 	FindActiveMachine(ctx context.Context, tokenHash []byte) (store.Machine, error)
+	IsTeamMember(ctx context.Context, arg store.IsTeamMemberParams) (bool, error)
+	IsThreadOfAnotherTeam(ctx context.Context, arg store.IsThreadOfAnotherTeamParams) (bool, error)
 }
 
 // connect keeps a machine online until one of the two sides ends the connection.
@@ -124,7 +132,7 @@ func (s *server) connect(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var loops sync.WaitGroup
-	loops.Go(func() { end(receive(uncanceled, socket)) })
+	loops.Go(func() { end(s.receive(uncanceled, connection, machine.UserID)) })
 	loops.Go(func() { end(s.watch(ctx, connection, hash[:])) })
 	<-ctx.Done()
 	s.connections.remove(machine.ID, connection)
@@ -132,8 +140,10 @@ func (s *server) connect(w http.ResponseWriter, r *http.Request) {
 	loops.Wait()
 }
 
-// receive reads messages until the connection ends, and returns why.
-func receive(ctx context.Context, socket *websocket.Conn) error {
+// receive reads the messages of a person until the connection ends, and returns
+// why.
+func (s *server) receive(ctx context.Context, connection *connection, sender uuid.UUID) error {
+	socket := connection.socket
 	if err := send(ctx, socket, protocol.Hello{Build: version.Get().Version}); err != nil {
 		return err
 	}
@@ -145,10 +155,19 @@ func receive(ctx context.Context, socket *websocket.Conn) error {
 		if err != nil {
 			return err
 		}
-		_, err = protocol.Decode(data)
+		message, err := protocol.Decode(data)
+		if err == nil {
+			err = s.check(ctx, sender, message)
+			// The answer to a ping waits behind the messages that are being checked.
+			connection.tcp.heard.Store(true)
+		}
+		if err == nil || errors.Is(err, protocol.ErrUnreadableError) {
+			continue
+		}
 		refusal, refused := errors.AsType[protocol.Error](err)
 		if !refused {
-			continue
+			slog.Error("check a message", "error", err)
+			return uncheckable
 		}
 		if err := send(ctx, socket, refusal); err != nil {
 			return err
@@ -157,6 +176,40 @@ func receive(ctx context.Context, socket *websocket.Conn) error {
 			return unsupportedVersion
 		}
 	}
+}
+
+// check refuses a message for a team that its sender is not in, and a question in
+// a thread of another team. It asks the database every time, so that leaving a team
+// takes effect at once.
+func (s *server) check(ctx context.Context, sender uuid.UUID, message protocol.Message) error {
+	question, isQuestion := message.Body.(protocol.Question)
+	team := question.Team
+	if status, ok := message.Body.(protocol.Status); ok {
+		team = status.Team
+	} else if !isQuestion {
+		return nil // It names no team.
+	}
+	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
+	defer cancel()
+
+	member, err := s.database.IsTeamMember(ctx, store.IsTeamMemberParams{TeamID: team, UserID: sender})
+	if err != nil {
+		return fmt.Errorf("find a member: %w", err)
+	}
+	if !member {
+		return protocol.Error{ReplyTo: message.ID, Code: protocol.CodeUnknownTeam, Message: "you are in no team with this ID"}
+	}
+	if !isQuestion {
+		return nil
+	}
+	taken, err := s.database.IsThreadOfAnotherTeam(ctx, store.IsThreadOfAnotherTeamParams{ID: question.Thread, TeamID: team})
+	if err != nil {
+		return fmt.Errorf("find a thread: %w", err)
+	}
+	if taken {
+		return protocol.Error{ReplyTo: message.ID, Code: protocol.CodeUnavailableThread, Message: "this thread cannot be used in this team"}
+	}
+	return nil
 }
 
 func send(ctx context.Context, socket *websocket.Conn, body protocol.Body) error {
@@ -215,7 +268,7 @@ func (c *connection) ping(ctx context.Context) error {
 func (s *server) findMachine(ctx context.Context, tokenHash []byte) (store.Machine, error) {
 	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
 	defer cancel()
-	return s.machines.FindActiveMachine(ctx, tokenHash)
+	return s.database.FindActiveMachine(ctx, tokenHash)
 }
 
 // bearerToken reads the only place where a token is accepted.

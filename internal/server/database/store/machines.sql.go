@@ -12,27 +12,20 @@ import (
 )
 
 const createMachine = `-- name: CreateMachine :one
-insert into machines (team_id, user_id, name, token_hash) values ($1, $2, $3, $4) returning id, team_id, user_id, name, token_hash, created_at, revoked_at
+insert into machines (user_id, name, token_hash) values ($1, $2, $3) returning id, user_id, name, token_hash, created_at, revoked_at
 `
 
 type CreateMachineParams struct {
-	TeamID    uuid.UUID
 	UserID    uuid.UUID
 	Name      string
 	TokenHash []byte
 }
 
 func (q *Queries) CreateMachine(ctx context.Context, arg CreateMachineParams) (Machine, error) {
-	row := q.db.QueryRow(ctx, createMachine,
-		arg.TeamID,
-		arg.UserID,
-		arg.Name,
-		arg.TokenHash,
-	)
+	row := q.db.QueryRow(ctx, createMachine, arg.UserID, arg.Name, arg.TokenHash)
 	var i Machine
 	err := row.Scan(
 		&i.ID,
-		&i.TeamID,
 		&i.UserID,
 		&i.Name,
 		&i.TokenHash,
@@ -43,7 +36,7 @@ func (q *Queries) CreateMachine(ctx context.Context, arg CreateMachineParams) (M
 }
 
 const findActiveMachine = `-- name: FindActiveMachine :one
-select id, team_id, user_id, name, token_hash, created_at, revoked_at from machines where token_hash = $1 and revoked_at is null
+select id, user_id, name, token_hash, created_at, revoked_at from machines where token_hash = $1 and revoked_at is null
 `
 
 func (q *Queries) FindActiveMachine(ctx context.Context, tokenHash []byte) (Machine, error) {
@@ -51,7 +44,6 @@ func (q *Queries) FindActiveMachine(ctx context.Context, tokenHash []byte) (Mach
 	var i Machine
 	err := row.Scan(
 		&i.ID,
-		&i.TeamID,
 		&i.UserID,
 		&i.Name,
 		&i.TokenHash,

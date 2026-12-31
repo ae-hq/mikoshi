@@ -97,6 +97,8 @@ func (n *network) serveSocket(t *testing.T, handle func(socket *websocket.Conn))
 
 // machines knows one token, until it is revoked.
 type machines struct {
+	server.Database // The program sends nothing that needs the rest.
+
 	id      uuid.UUID
 	revoked atomic.Bool
 }

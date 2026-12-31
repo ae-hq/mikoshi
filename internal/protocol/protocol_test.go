@@ -11,11 +11,13 @@ import (
 
 const id = "0197a3c2-7b1e-7c4d-9a52-3f6e8d1b2c4a"
 
+var team = uuid.MustParse(id)
+
 func TestEveryTypeSurvivesARoundTrip(t *testing.T) {
 	bodies := []Body{
-		Status{},
-		Status{Session: &Session{Repository: "payments"}},
-		Question{Thread: uuid.MustParse(id), Teammate: "bob", Parts: []Part{{Text: "Why?"}, {Text: "Since when?"}}},
+		Status{Team: team},
+		Status{Team: team, Session: &Session{Repository: "payments"}},
+		Question{Team: team, Thread: uuid.MustParse(id), Teammate: "bob", Parts: []Part{{Text: "Why?"}, {Text: "Since when?"}}},
 		Update{Question: uuid.MustParse(id), State: StateWorking},
 		Update{Question: uuid.MustParse(id), State: StateWorking, Parts: []Part{{Text: "Reading the code"}}},
 		Update{Question: uuid.MustParse(id), State: StateCanceled},
@@ -45,11 +47,11 @@ func TestEveryTypeSurvivesARoundTrip(t *testing.T) {
 func TestDecodeRefusesInvalidMessages(t *testing.T) {
 	hello := func(fields string) string { return `{` + fields + `,"body":{"build":"1.2.3"}}` }
 	message := func(kind, body string) string {
-		return `{"version":2,"type":"` + kind + `","id":"` + id + `","body":` + body + `}`
+		return `{"version":3,"type":"` + kind + `","id":"` + id + `","body":` + body + `}`
 	}
 	question := func(body string) string { return message("question", body) }
 	parts := func(parts string) string {
-		return question(`{"thread":"` + id + `","teammate":"bob","parts":` + parts + `}`)
+		return question(`{"team":"` + id + `","thread":"` + id + `","teammate":"bob","parts":` + parts + `}`)
 	}
 	update := func(fields string) string { return message("update", `{"question":"`+id+`",`+fields+`}`) }
 
@@ -61,24 +63,26 @@ func TestDecodeRefusesInvalidMessages(t *testing.T) {
 		"empty":                  {``, CodeInvalid, false},
 		"not JSON":               {`hello`, CodeInvalid, false},
 		"null":                   {`null`, CodeInvalid, false},
-		"cut":                    {`{"version":2,"type":"hello"`, CodeInvalid, false},
-		"two messages":           {hello(`"version":2,"type":"hello","id":"`+id+`"`) + `{}`, CodeInvalid, false},
-		"field given twice":      {hello(`"version":2,"version":2,"type":"hello","id":"` + id + `"`), CodeInvalid, false},
+		"cut":                    {`{"version":3,"type":"hello"`, CodeInvalid, false},
+		"two messages":           {hello(`"version":3,"type":"hello","id":"`+id+`"`) + `{}`, CodeInvalid, false},
+		"field given twice":      {hello(`"version":3,"version":3,"type":"hello","id":"` + id + `"`), CodeInvalid, false},
 		"invalid UTF-8":          {question("{\"teammate\":\"\xff\"}"), CodeInvalid, false},
 		"too large":              {strings.Repeat(" ", MaxSize+1), CodeTooLarge, false},
-		"no ID":                  {hello(`"version":2,"type":"hello"`), CodeInvalid, false},
-		"ID of zeros":            {hello(`"version":2,"type":"hello","id":"00000000-0000-0000-0000-000000000000"`), CodeInvalid, false},
-		"ID that is not a UUID":  {hello(`"version":2,"type":"hello","id":"42"`), CodeInvalid, false},
+		"no ID":                  {hello(`"version":3,"type":"hello"`), CodeInvalid, false},
+		"ID of zeros":            {hello(`"version":3,"type":"hello","id":"00000000-0000-0000-0000-000000000000"`), CodeInvalid, false},
+		"ID that is not a UUID":  {hello(`"version":3,"type":"hello","id":"42"`), CodeInvalid, false},
 		"no version":             {hello(`"type":"hello","id":"` + id + `"`), CodeInvalid, true},
 		"older version":          {hello(`"version":1,"type":"hello","id":"` + id + `"`), CodeUnsupportedVersion, true},
-		"newer version":          {hello(`"version":3,"type":"hello","id":"` + id + `"`), CodeUnsupportedVersion, true},
-		"newer version and type": {hello(`"version":3,"type":"dance","id":"` + id + `"`), CodeUnsupportedVersion, true},
-		"no type":                {hello(`"version":2,"id":"` + id + `"`), CodeUnknownType, true},
-		"unknown type":           {hello(`"version":2,"type":"dance","id":"` + id + `"`), CodeUnknownType, true},
-		"type in capitals":       {hello(`"version":2,"type":"Hello","id":"` + id + `"`), CodeUnknownType, true},
-		"no body":                {`{"version":2,"type":"status","id":"` + id + `"}`, CodeInvalid, true},
-		"null body":              {`{"version":2,"type":"status","id":"` + id + `","body":null}`, CodeInvalid, true},
+		"newer version":          {hello(`"version":4,"type":"hello","id":"` + id + `"`), CodeUnsupportedVersion, true},
+		"newer version and type": {hello(`"version":4,"type":"dance","id":"` + id + `"`), CodeUnsupportedVersion, true},
+		"no type":                {hello(`"version":3,"id":"` + id + `"`), CodeUnknownType, true},
+		"unknown type":           {hello(`"version":3,"type":"dance","id":"` + id + `"`), CodeUnknownType, true},
+		"type in capitals":       {hello(`"version":3,"type":"Hello","id":"` + id + `"`), CodeUnknownType, true},
+		"no body":                {`{"version":3,"type":"status","id":"` + id + `"}`, CodeInvalid, true},
+		"null body":              {`{"version":3,"type":"status","id":"` + id + `","body":null}`, CodeInvalid, true},
 		"list as body":           {question(`[]`), CodeInvalid, true},
+		"question of no team":    {question(`{"thread":"` + id + `","teammate":"bob","parts":[{"text":"a"}]}`), CodeInvalid, true},
+		"status of no team":      {message("status", `{}`), CodeInvalid, true},
 		"text instead of parts":  {parts(`{"text":"a"}`), CodeInvalid, true},
 		"null parts":             {parts(`null`), CodeInvalid, true},
 		"no part":                {parts(`[]`), CodeInvalid, true},
@@ -108,7 +112,7 @@ func TestDecodeRefusesInvalidMessages(t *testing.T) {
 		"blank progress":         {update(`"state":"working","parts":[{"text":""}]`), CodeInvalid, true},
 		"cancel with a file":     {update(`"state":"canceled","parts":[{"raw":"aGk="}]`), CodeUnsupportedPart, true},
 		"null character in an optional field": {
-			`{"version":2,"type":"status","id":"` + id + `","body":{"session":{"repository":"a","task":"\u0000"}}}`, CodeInvalid, true,
+			`{"version":3,"type":"status","id":"` + id + `","body":{"team":"` + id + `","session":{"repository":"a","task":"\u0000"}}}`, CodeInvalid, true,
 		},
 	}
 	for name, test := range tests {
@@ -202,7 +206,7 @@ func TestAnUpdateSaysWhy(t *testing.T) {
 }
 
 func TestATextPartCanCarryMoreFields(t *testing.T) {
-	data := `{"version":2,"type":"detail","id":"` + id + `","body":{"question":"` + id + `",` +
+	data := `{"version":3,"type":"detail","id":"` + id + `","body":{"question":"` + id + `",` +
 		`"parts":[{"text":"a","mediaType":"text/plain","metadata":{"b":1},"raw":null}]}}`
 	got, err := Decode([]byte(data))
 	if err != nil {
@@ -214,7 +218,7 @@ func TestATextPartCanCarryMoreFields(t *testing.T) {
 }
 
 func TestDecodeIgnoresUnknownFields(t *testing.T) {
-	data := `{"version":2,"type":"hello","id":"` + id + `","later":true,"body":{"build":"1.2.3","later":[1]}}`
+	data := `{"version":3,"type":"hello","id":"` + id + `","later":true,"body":{"build":"1.2.3","later":[1]}}`
 	got, err := Decode([]byte(data))
 	if err != nil {
 		t.Fatal(err)
@@ -237,8 +241,8 @@ func TestDecodeReadsAnErrorOfAnyVersion(t *testing.T) {
 
 func TestDecodeNeverAnswersAnError(t *testing.T) {
 	for _, data := range []string{
-		`{"version":2,"type":"error"}`,
-		`{"version":2,"type":"error","id":"` + id + `"}`,
+		`{"version":3,"type":"error"}`,
+		`{"version":3,"type":"error","id":"` + id + `"}`,
 		`{"version":9,"type":"error","id":"` + id + `","body":{"code":7}}`,
 	} {
 		if _, err := Decode([]byte(data)); !errors.Is(err, ErrUnreadableError) {
@@ -251,10 +255,10 @@ func TestEncodeRefusesWhatDecodeWouldRefuse(t *testing.T) {
 	thread := uuid.NewV7()
 	tests := map[string]Message{
 		"no ID":          {Body: Hello{Build: "1.2.3"}},
-		"missing field":  New(Question{Thread: thread, Teammate: "bob"}),
-		"null character": New(Question{Thread: thread, Teammate: "bob", Parts: []Part{{Text: "a\x00b"}}}),
-		"invalid UTF-8":  New(Question{Thread: thread, Teammate: "bob", Parts: []Part{{Text: "\xff"}}}),
-		"too large":      New(Question{Thread: thread, Teammate: "bob", Parts: []Part{{Text: strings.Repeat("a", MaxSize)}}}),
+		"missing field":  New(Question{Team: team, Thread: thread, Teammate: "bob"}),
+		"null character": New(Question{Team: team, Thread: thread, Teammate: "bob", Parts: []Part{{Text: "a\x00b"}}}),
+		"invalid UTF-8":  New(Question{Team: team, Thread: thread, Teammate: "bob", Parts: []Part{{Text: "\xff"}}}),
+		"too large":      New(Question{Team: team, Thread: thread, Teammate: "bob", Parts: []Part{{Text: strings.Repeat("a", MaxSize)}}}),
 	}
 	for name, message := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -274,7 +278,7 @@ func TestEncodeAndDecodeAgree(t *testing.T) {
 	}
 	for _, parts := range [][]Part{nil, {}, {{}}, {{Text: "a"}}, {{Text: "a"}, {Text: "\x00"}}, {{Text: "a"}, {Text: "\u00a0\u2003"}}} {
 		bodies := []Body{
-			Question{Thread: question, Teammate: "bob", Parts: parts},
+			Question{Team: team, Thread: question, Teammate: "bob", Parts: parts},
 			Detail{Question: question, Parts: parts},
 			Detail{Parts: parts},
 		}
@@ -299,7 +303,7 @@ func TestEncodeAndDecodeAgree(t *testing.T) {
 }
 
 func TestMaxSizeIsAccepted(t *testing.T) {
-	question := Question{Thread: uuid.NewV7(), Teammate: "bob", Parts: []Part{{Text: "a"}}}
+	question := Question{Team: team, Thread: uuid.NewV7(), Teammate: "bob", Parts: []Part{{Text: "a"}}}
 	data, err := Encode(New(question))
 	if err != nil {
 		t.Fatal(err)
@@ -324,7 +328,7 @@ func FuzzDecode(f *testing.F) {
 		}
 		f.Add(data)
 	}
-	f.Add([]byte(`{"version":3,"type":"hello"}`))
+	f.Add([]byte(`{"version":4,"type":"hello"}`))
 	f.Fuzz(func(t *testing.T, data []byte) {
 		message, err := Decode(data)
 		if errors.Is(err, ErrUnreadableError) {

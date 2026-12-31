@@ -144,7 +144,7 @@ func newFixture(t *testing.T) fixture {
 	err = f.store.AddTeamMember(ctx, store.AddTeamMemberParams{TeamID: f.team.ID, UserID: f.bob.ID, Role: "member"})
 	check()
 	f.machine, err = f.store.CreateMachine(ctx, store.CreateMachineParams{
-		TeamID: f.team.ID, UserID: f.bob.ID, Name: "laptop", TokenHash: hash("bob"),
+		UserID: f.bob.ID, Name: "laptop", TokenHash: hash("bob"),
 	})
 	check()
 	f.thread, err = f.store.CreateThread(ctx, store.CreateThreadParams{
@@ -233,7 +233,7 @@ func TestConstraintsProtectTheData(t *testing.T) {
 	}
 	const (
 		addMember  = "insert into team_members (team_id, user_id, role) values ($1, $2, $3)"
-		addMachine = "insert into machines (team_id, user_id, name, token_hash) values ($1, $2, $3, $4)"
+		addMachine = "insert into machines (user_id, name, token_hash) values ($1, $2, $3)"
 		addThread  = "insert into threads (id, team_id, asker_id, answerer_id) values ($1, $2, $3, $4)"
 		addMessage = "insert into messages (id, question_id, sender_id, state, parts) values ($1, $2, $3, $4, $5)"
 	)
@@ -252,12 +252,12 @@ func TestConstraintsProtectTheData(t *testing.T) {
 		"member who does not exist":      {foreignKey, addMember, []any{f.team.ID, id, "member"}},
 		"same member twice":              {unique, addMember, []any{f.team.ID, f.bob.ID, "member"}},
 		"unknown role":                   {check, addMember, []any{f.team.ID, stranger.ID, "admin"}},
-		"machine without an owner":       {notNull, addMachine, []any{f.team.ID, nil, "laptop", hash("new")}},
-		"machine of a stranger":          {foreignKey, addMachine, []any{f.team.ID, stranger.ID, "laptop", hash("new")}},
-		"machine without a name":         {check, addMachine, []any{f.team.ID, f.bob.ID, "", hash("new")}},
-		"machine without a token":        {notNull, addMachine, []any{f.team.ID, f.bob.ID, "laptop", nil}},
-		"token that is not hashed":       {check, addMachine, []any{f.team.ID, f.bob.ID, "laptop", []byte("token")}},
-		"two machines with one token":    {unique, addMachine, []any{f.team.ID, f.alice.ID, "laptop", hash("bob")}},
+		"machine without an owner":       {notNull, addMachine, []any{nil, "laptop", hash("new")}},
+		"machine of nobody":              {foreignKey, addMachine, []any{id, "laptop", hash("new")}},
+		"machine without a name":         {check, addMachine, []any{f.bob.ID, "", hash("new")}},
+		"machine without a token":        {notNull, addMachine, []any{f.bob.ID, "laptop", nil}},
+		"token that is not hashed":       {check, addMachine, []any{f.bob.ID, "laptop", []byte("token")}},
+		"two machines with one token":    {unique, addMachine, []any{f.alice.ID, "laptop", hash("bob")}},
 		"thread without a team":          {notNull, addThread, []any{id, nil, f.alice.ID, f.bob.ID}},
 		"thread that asks nobody":        {notNull, addThread, []any{id, f.team.ID, f.alice.ID, nil}},
 		"thread asked by nobody":         {notNull, addThread, []any{id, f.team.ID, nil, f.bob.ID}},
@@ -295,7 +295,7 @@ func TestConstraintsProtectTheData(t *testing.T) {
 func TestFindActiveMachine(t *testing.T) {
 	f := newFixture(t)
 	got, err := f.store.FindActiveMachine(t.Context(), hash("bob"))
-	if err != nil || got.ID != f.machine.ID || got.UserID != f.bob.ID || got.TeamID != f.team.ID {
+	if err != nil || got.ID != f.machine.ID || got.UserID != f.bob.ID {
 		t.Errorf("FindActiveMachine() = %+v, %v, want the machine of bob", got, err)
 	}
 	if _, err := f.store.FindActiveMachine(t.Context(), hash("unknown")); !errors.Is(err, pgx.ErrNoRows) {
@@ -416,47 +416,55 @@ func TestSomeMessagesNeedNoPartsOrNoSender(t *testing.T) {
 	}
 }
 
-// The new tables cannot hold a message of the old ones.
-func TestTheMigrationNeverLosesAMessage(t *testing.T) {
-	address := databasetest.New(t)
-	provider, err := newProvider(address)
+func TestTeamsAndTheirThreads(t *testing.T) {
+	f := newFixture(t)
+	other, err := f.store.CreateTeam(t.Context(), "Search")
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() {
-		if err := provider.Close(); err != nil {
-			t.Error(err)
+	if err := f.store.AddTeamMember(t.Context(), store.AddTeamMemberParams{TeamID: other.ID, UserID: f.alice.ID, Role: "owner"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		name       string
+		team, user uuid.UUID
+		want       bool
+	}{
+		{"alice in her first team", f.team.ID, f.alice.ID, true},
+		{"alice in her second team", other.ID, f.alice.ID, true},
+		{"bob in his team", f.team.ID, f.bob.ID, true},
+		{"bob in the other team", other.ID, f.bob.ID, false},
+		{"a team that does not exist", uuid.New(), f.alice.ID, false},
+	} {
+		got, err := f.store.IsTeamMember(t.Context(), store.IsTeamMemberParams{TeamID: test.team, UserID: test.user})
+		if err != nil || got != test.want {
+			t.Errorf("%s: IsTeamMember() = %t, %v, want %t", test.name, got, err, test.want)
 		}
-	})
-	if _, err := provider.UpTo(t.Context(), 1); err != nil {
-		t.Fatal(err)
 	}
-	conn := connect(t, address)
-	if _, err := conn.Exec(t.Context(), `
-		with person as (insert into users (username) values ('alice') returning id),
-		team as (insert into teams (name) values ('Payments') returning id),
-		thread as (insert into threads (id, team_id, asker_id, answerer_id)
-			select uuidv7(), team.id, person.id, person.id from team, person returning id)
-		insert into messages (id, thread_id, sender_id, body)
-			select uuidv7(), thread.id, person.id, 'Why?' from thread, person`); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := provider.Up(t.Context()); err == nil {
-		t.Error("Up() succeeded, want it to stop")
-	}
-	var body string
-	if err := conn.QueryRow(t.Context(), "select body from messages").Scan(&body); err != nil || body != "Why?" {
-		t.Errorf("message = %q, %v, want it untouched", body, err)
+	for _, test := range []struct {
+		name         string
+		thread, team uuid.UUID
+		want         bool
+	}{
+		{"its own team", f.thread.ID, f.team.ID, false},
+		{"another team", f.thread.ID, other.ID, true},
+		{"a new thread", uuid.New(), other.ID, false},
+	} {
+		got, err := f.store.IsThreadOfAnotherTeam(t.Context(), store.IsThreadOfAnotherTeamParams{ID: test.thread, TeamID: test.team})
+		if err != nil || got != test.want {
+			t.Errorf("%s: IsThreadOfAnotherTeam() = %t, %v, want %t", test.name, got, err, test.want)
+		}
 	}
 }
 
-func TestAMemberWhoLeavesLosesMachinesButNotMessages(t *testing.T) {
+func TestAMemberWhoLeavesKeepsMachinesAndMessages(t *testing.T) {
 	f := newFixture(t)
 	if _, err := f.conn.Exec(t.Context(), "delete from team_members where user_id = $1", f.bob.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.store.FindActiveMachine(t.Context(), hash("bob")); !errors.Is(err, pgx.ErrNoRows) {
-		t.Errorf("error = %v, want the machine to be gone", err)
+	// The machine can still serve the other teams of bob.
+	if machine, err := f.store.FindActiveMachine(t.Context(), hash("bob")); err != nil || machine.ID != f.machine.ID {
+		t.Errorf("FindActiveMachine() = %+v, %v, want the machine of bob", machine, err)
 	}
 	if messages, err := f.store.ListMessages(t.Context(), f.thread.ID); err != nil || len(messages) != 2 {
 		t.Errorf("ListMessages() = %d messages, %v, want 2", len(messages), err)

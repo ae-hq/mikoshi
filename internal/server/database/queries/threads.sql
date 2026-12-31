@@ -1,6 +1,9 @@
 -- name: CreateThread :one
 insert into threads (id, team_id, asker_id, answerer_id) values ($1, $2, $3, $4) returning *;
 
+-- name: IsThreadOfAnotherTeam :one
+select exists (select from threads where id = @id and team_id <> @team_id);
+
 -- CreateQuestion returns 0 when a question with this ID is already stored.
 -- name: CreateQuestion :execrows
 insert into questions (id, thread_id) values ($1, $2)

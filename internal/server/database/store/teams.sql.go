@@ -47,3 +47,19 @@ func (q *Queries) CreateUser(ctx context.Context, username string) (User, error)
 	err := row.Scan(&i.ID, &i.Username, &i.CreatedAt)
 	return i, err
 }
+
+const isTeamMember = `-- name: IsTeamMember :one
+select exists (select from team_members where team_id = $1 and user_id = $2)
+`
+
+type IsTeamMemberParams struct {
+	TeamID uuid.UUID
+	UserID uuid.UUID
+}
+
+func (q *Queries) IsTeamMember(ctx context.Context, arg IsTeamMemberParams) (bool, error) {
+	row := q.db.QueryRow(ctx, isTeamMember, arg.TeamID, arg.UserID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
