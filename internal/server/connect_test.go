@@ -32,14 +32,18 @@ import (
 // address leads to the server in memory.
 const address = "http://mikoshi.test/api/connect"
 
-// fakeMachines replaces the database in the tests that control the clock.
-type fakeMachines struct {
+// fakeDatabase replaces the database in the tests that control the clock.
+type fakeDatabase struct {
 	mu     sync.Mutex
 	tokens map[string]uuid.UUID
 	err    error
+	// The person has the same ID as their machine.
+	members map[store.IsTeamMemberParams]bool
+	// threads gives the team of each thread.
+	threads map[uuid.UUID]uuid.UUID
 }
 
-func (f *fakeMachines) FindActiveMachine(_ context.Context, hash []byte) (store.Machine, error) {
+func (f *fakeDatabase) FindActiveMachine(_ context.Context, hash []byte) (store.Machine, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.err != nil {
@@ -47,19 +51,50 @@ func (f *fakeMachines) FindActiveMachine(_ context.Context, hash []byte) (store.
 	}
 	for token, id := range f.tokens {
 		if sum := sha256.Sum256([]byte(token)); bytes.Equal(sum[:], hash) {
-			return store.Machine{ID: id}, nil
+			return store.Machine{ID: id, UserID: id}, nil
 		}
 	}
 	return store.Machine{}, pgx.ErrNoRows
 }
 
-func (f *fakeMachines) revoke(token string) {
+func (f *fakeDatabase) IsTeamMember(_ context.Context, member store.IsTeamMemberParams) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.members[member], f.err
+}
+
+func (f *fakeDatabase) IsThreadOfAnotherTeam(_ context.Context, thread store.IsThreadOfAnotherTeamParams) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	team, exists := f.threads[thread.ID]
+	return exists && team != thread.TeamID, f.err
+}
+
+// join adds the owner of a token to a new team, and returns the ID of the team.
+func (f *fakeDatabase) join(token string) uuid.UUID {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	team := uuid.New()
+	if f.members == nil {
+		f.members = map[store.IsTeamMemberParams]bool{}
+	}
+	f.members[store.IsTeamMemberParams{TeamID: team, UserID: f.tokens[token]}] = true
+	return team
+}
+
+func (f *fakeDatabase) leave(token string, team uuid.UUID) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	delete(f.members, store.IsTeamMemberParams{TeamID: team, UserID: f.tokens[token]})
+}
+
+func (f *fakeDatabase) revoke(token string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	delete(f.tokens, token)
 }
 
-func (f *fakeMachines) fail(err error) {
+func (f *fakeDatabase) fail(err error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.err = err
@@ -69,13 +104,13 @@ func (f *fakeMachines) fail(err error) {
 type harness struct {
 	t        *testing.T
 	server   *server
-	machines *fakeMachines
+	machines *fakeDatabase
 	listener *memorynet.Listener
 }
 
 func newHarness(t *testing.T) *harness {
 	t.Helper()
-	machines := &fakeMachines{tokens: map[string]uuid.UUID{"alice": uuid.New(), "bob": uuid.New()}}
+	machines := &fakeDatabase{tokens: map[string]uuid.UUID{"alice": uuid.New(), "bob": uuid.New()}}
 	h := &harness{
 		t: t, server: newServer(machines), machines: machines,
 		listener: memorynet.Listen(),
@@ -195,7 +230,7 @@ func status(t *testing.T, handler http.Handler, header http.Header) *httptest.Re
 }
 
 func TestATokenIsRefusedBeforeTheUpgrade(t *testing.T) {
-	handler := newServer(&fakeMachines{tokens: map[string]uuid.UUID{"alice": uuid.New()}}).handler()
+	handler := newServer(&fakeDatabase{tokens: map[string]uuid.UUID{"alice": uuid.New()}}).handler()
 	tests := map[string][]string{
 		"missing":           nil,
 		"empty":             {""},
@@ -231,7 +266,7 @@ func TestATokenIsRefusedBeforeTheUpgrade(t *testing.T) {
 }
 
 func TestAValidTokenNeedsAWebSocketFromTheSameSite(t *testing.T) {
-	handler := newServer(&fakeMachines{tokens: map[string]uuid.UUID{"alice": uuid.New()}}).handler()
+	handler := newServer(&fakeDatabase{tokens: map[string]uuid.UUID{"alice": uuid.New()}}).handler()
 	if got := status(t, handler, http.Header{"Authorization": {"bearer alice"}}).Code; got != http.StatusUpgradeRequired {
 		t.Errorf("without an upgrade: status = %d, want 426", got)
 	}
@@ -252,7 +287,7 @@ func TestABrokenDatabaseIsNotARefusal(t *testing.T) {
 	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
 	t.Cleanup(func() { slog.SetDefault(previous) })
 
-	handler := newServer(&fakeMachines{err: errors.New("connection refused")}).handler()
+	handler := newServer(&fakeDatabase{err: errors.New("connection refused")}).handler()
 	response := status(t, handler, http.Header{"Authorization": {"Bearer s3cret"}})
 	if response.Code != http.StatusServiceUnavailable {
 		t.Errorf("status = %d, want 503", response.Code)
@@ -514,6 +549,108 @@ func TestAClientCannotHoldAConnectionThatCloses(t *testing.T) {
 	})
 }
 
+func write(t *testing.T, conn *websocket.Conn, body protocol.Body) uuid.UUID {
+	t.Helper()
+	message := protocol.New(body)
+	data, err := protocol.Encode(message)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := conn.Write(t.Context(), websocket.MessageText, data); err != nil {
+		t.Fatal(err)
+	}
+	return message.ID
+}
+
+func ask(team, thread uuid.UUID) protocol.Question {
+	return protocol.Question{Team: team, Thread: thread, Teammate: "bob", Parts: []protocol.Part{{Text: "Why?"}}}
+}
+
+// wantRefused reads the next message. The server answers in order and says nothing
+// about a message that it accepts, so the ones sent before were accepted. It returns
+// the text of the refusal.
+func wantRefused(t *testing.T, conn *websocket.Conn, id uuid.UUID, code protocol.Code) (text string) {
+	t.Helper()
+	refusal, ok := read(t, conn).Body.(protocol.Error)
+	if !ok || refusal.ReplyTo != id || refusal.Code != code {
+		t.Errorf("answer = %+v, want %s for the message %s", refusal, code, id)
+	}
+	return refusal.Message
+}
+
+func TestOneConnectionServesEveryTeamOfAPerson(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h := newHarness(t)
+		first, second, foreign := h.machines.join("alice"), h.machines.join("alice"), h.machines.join("bob")
+		conn, _ := h.dial("alice")
+		for _, team := range []uuid.UUID{first, second} {
+			write(t, conn, protocol.Status{Team: team})
+			write(t, conn, ask(team, uuid.New()))
+		}
+
+		// Both teams must look the same from outside.
+		var messages []string
+		for _, team := range []uuid.UUID{foreign, uuid.New()} {
+			messages = append(messages,
+				wantRefused(t, conn, write(t, conn, protocol.Status{Team: team}), protocol.CodeUnknownTeam),
+				wantRefused(t, conn, write(t, conn, ask(team, uuid.New())), protocol.CodeUnknownTeam))
+		}
+		for _, message := range messages {
+			if message != messages[0] {
+				t.Errorf("messages = %q, want the same one", messages)
+			}
+		}
+	})
+}
+
+func TestLeavingATeamTakesEffectOnAnOpenConnection(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h := newHarness(t)
+		left, kept := h.machines.join("alice"), h.machines.join("alice")
+		conn, _ := h.dial("alice")
+		write(t, conn, protocol.Status{Team: left})
+		synctest.Wait()
+
+		h.machines.leave("alice", left)
+		wantRefused(t, conn, write(t, conn, protocol.Status{Team: left}), protocol.CodeUnknownTeam)
+		write(t, conn, protocol.Status{Team: kept})
+		wantRefused(t, conn, write(t, conn, ask(left, uuid.New())), protocol.CodeUnknownTeam)
+		if h.online() != 1 {
+			t.Error("the machine is offline, want it to serve its other team")
+		}
+	})
+}
+
+func TestAThreadStaysInItsTeam(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h := newHarness(t)
+		first, second, foreign := h.machines.join("alice"), h.machines.join("alice"), h.machines.join("bob")
+		thread, foreignThread := uuid.New(), uuid.New()
+		h.machines.threads = map[uuid.UUID]uuid.UUID{thread: first, foreignThread: foreign}
+		conn, _ := h.dial("alice")
+		write(t, conn, ask(first, thread))
+		wantRefused(t, conn, write(t, conn, ask(second, thread)), protocol.CodeUnavailableThread)
+		wantRefused(t, conn, write(t, conn, ask(first, foreignThread)), protocol.CodeUnavailableThread)
+		// The answer for a team that she is not in says nothing about its threads.
+		wantRefused(t, conn, write(t, conn, ask(foreign, foreignThread)), protocol.CodeUnknownTeam)
+	})
+}
+
+// A refusal would make the machine give up on a valid message.
+func TestAMessageThatCannotBeCheckedIsNotRefused(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h := newHarness(t)
+		team := h.machines.join("alice")
+		conn, _ := h.dial("alice")
+		h.machines.fail(errors.New("connection refused"))
+		write(t, conn, protocol.Status{Team: team})
+		_, data, err := conn.Read(t.Context())
+		if got := websocket.CloseStatus(err); got != uncheckable.code {
+			t.Errorf("answer = %s, %v, want close code %d", data, err, uncheckable.code)
+		}
+	})
+}
+
 func TestStoppingRefusesNewConnections(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h := newHarness(t)
@@ -525,7 +662,7 @@ func TestStoppingRefusesNewConnections(t *testing.T) {
 	})
 }
 
-// This is the only test where the token goes through the real query.
+// This is the only test where the token and the teams go through the real queries.
 func TestServeWithTheDatabase(t *testing.T) {
 	databaseURL := databasetest.New(t)
 	if _, err := database.Migrate(t.Context(), databaseURL); err != nil {
@@ -537,7 +674,8 @@ func TestServeWithTheDatabase(t *testing.T) {
 	}
 	t.Cleanup(pool.Close)
 	queries := store.New(pool)
-	valid, old := createMachine(t, queries), createMachine(t, queries)
+	valid, team := createMachine(t, queries)
+	old, foreign := createMachine(t, queries)
 	oldHash := sha256.Sum256([]byte(old))
 	if _, err := pool.Exec(t.Context(), "update machines set revoked_at = now() where token_hash = $1", oldHash[:]); err != nil {
 		t.Fatal(err)
@@ -559,7 +697,11 @@ func TestServeWithTheDatabase(t *testing.T) {
 			t.Errorf("%s token: status = %d, %v, want 401", name, got, err)
 		}
 	}
-	code := answerPings(dial(t, url, valid, http.DefaultClient))
+	conn := dial(t, url, valid, http.DefaultClient)
+	write(t, conn, protocol.Status{Team: team})
+	write(t, conn, ask(team, uuid.New()))
+	wantRefused(t, conn, write(t, conn, protocol.Status{Team: foreign}), protocol.CodeUnknownTeam)
+	code := answerPings(conn)
 	cancel()
 	wantClosed(t, code, stopping.code)
 	select {
@@ -572,8 +714,8 @@ func TestServeWithTheDatabase(t *testing.T) {
 	}
 }
 
-// createMachine adds a machine with its own team, and returns its token.
-func createMachine(t *testing.T, queries *store.Queries) string {
+// createMachine adds a machine with its own team, and returns its token and the ID of the team.
+func createMachine(t *testing.T, queries *store.Queries) (string, uuid.UUID) {
 	t.Helper()
 	token := rand.Text()
 	user, err := queries.CreateUser(t.Context(), token)
@@ -589,9 +731,9 @@ func createMachine(t *testing.T, queries *store.Queries) string {
 	}
 	hash := sha256.Sum256([]byte(token))
 	if _, err := queries.CreateMachine(t.Context(), store.CreateMachineParams{
-		TeamID: team.ID, UserID: user.ID, Name: "laptop", TokenHash: hash[:],
+		UserID: user.ID, Name: "laptop", TokenHash: hash[:],
 	}); err != nil {
 		t.Fatal(err)
 	}
-	return token
+	return token, team.ID
 }

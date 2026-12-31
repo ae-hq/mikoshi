@@ -16,7 +16,7 @@ Every message is a JSON object with four required fields:
 
 | Field | Description |
 | --- | --- |
-| `version` | Version of the protocol, now 2. |
+| `version` | Version of the protocol, now 3. |
 | `type` | One of the types below. |
 | `id` | Unique ID of the message, a UUID. A message sent again keeps its ID, so the receiver can recognize it. |
 | `body` | An object whose fields depend on the type. |
@@ -42,7 +42,7 @@ Sent by: both sides.
 
 ```json
 {
-  "version": 2,
+  "version": 3,
   "type": "hello",
   "id": "0197a3c2-8d40-7f16-b7c5-2e9f4a6b8d03",
   "body": {
@@ -53,23 +53,25 @@ Sent by: both sides.
 
 ## status
 
-What the developer is working on.
+What the developer is working on, for one of their teams.
 
 Sent by: local program.
 
 | Field | Required | Description |
 | --- | --- | --- |
-| `session` | No | The active session. Absent when there is none. |
+| `team` | Yes | ID of the team that receives this status. |
+| `session` | No | The active session for this team. Absent when there is none. |
 | `session.repository` | Yes | Name of the repository, never its path. |
 | `session.branch` | No | Git branch. Absent when no branch is checked out. |
 | `session.task` | No | What the session is about, in a few words. |
 
 ```json
 {
-  "version": 2,
+  "version": 3,
   "type": "status",
   "id": "0197a3c2-8d40-7f16-b7c5-2e9f4a6b8d03",
   "body": {
+    "team": "0197a3c2-5d8a-7b36-a1f4-9c2e7b0d6a18",
     "session": {
       "repository": "payments",
       "branch": "fix/retries",
@@ -87,6 +89,7 @@ Sent by: both sides.
 
 | Field | Required | Description |
 | --- | --- | --- |
+| `team` | Yes | ID of the team. The question and its thread stay inside. |
 | `thread` | Yes | ID of the thread. A new ID starts a new thread. |
 | `teammate` | Yes | Who is asked, on the way to the server. Who asks, on the way to a machine. |
 | `parts` | Yes | The question. At least one part. |
@@ -94,10 +97,11 @@ Sent by: both sides.
 
 ```json
 {
-  "version": 2,
+  "version": 3,
   "type": "question",
   "id": "0197a3c2-8d40-7f16-b7c5-2e9f4a6b8d03",
   "body": {
+    "team": "0197a3c2-5d8a-7b36-a1f4-9c2e7b0d6a18",
     "thread": "0197a3c2-6f05-7d21-8e3b-5a9c0d7e1f42",
     "teammate": "bob",
     "parts": [
@@ -123,7 +127,7 @@ Sent by: both sides.
 
 ```json
 {
-  "version": 2,
+  "version": 3,
   "type": "detail",
   "id": "0197a3c2-8d40-7f16-b7c5-2e9f4a6b8d03",
   "body": {
@@ -152,7 +156,7 @@ Sent by: both sides.
 
 ```json
 {
-  "version": 2,
+  "version": 3,
   "type": "update",
   "id": "0197a3c2-8d40-7f16-b7c5-2e9f4a6b8d03",
   "body": {
@@ -179,7 +183,7 @@ Sent by: both sides.
 
 ```json
 {
-  "version": 2,
+  "version": 3,
   "type": "ack",
   "id": "0197a3c2-8d40-7f16-b7c5-2e9f4a6b8d03",
   "body": {
@@ -202,7 +206,7 @@ Sent by: both sides.
 
 ```json
 {
-  "version": 2,
+  "version": 3,
   "type": "error",
   "id": "0197a3c2-8d40-7f16-b7c5-2e9f4a6b8d03",
   "body": {
@@ -237,3 +241,5 @@ a change that is not in this table.
 | `unknown_type` | The type of the message does not exist. |
 | `unsupported_part` | A part is not a text, the only supported kind. |
 | `unsupported_version` | The two sides do not use the same version of the protocol. |
+| `unknown_team` | The sender is in no team with this ID. The error does not say whether the team exists. |
+| `unavailable_thread` | The ID of the thread cannot be used in this team. |

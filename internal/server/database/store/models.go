@@ -12,7 +12,6 @@ import (
 
 type Machine struct {
 	ID        uuid.UUID
-	TeamID    uuid.UUID
 	UserID    uuid.UUID
 	Name      string
 	TokenHash []byte

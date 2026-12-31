@@ -73,12 +73,12 @@ type health struct {
 }
 
 type server struct {
-	machines    Machines
+	database    Database
 	connections connections
 }
 
-func newServer(machines Machines) *server {
-	return &server{machines: machines, connections: connections{online: map[uuid.UUID]*connection{}}}
+func newServer(database Database) *server {
+	return &server{database: database, connections: connections{online: map[uuid.UUID]*connection{}}}
 }
 
 // handler serves every endpoint listed in Routes, and the docs site.
@@ -100,8 +100,8 @@ func (s *server) httpServer() *http.Server {
 // Serve handles requests on listener until ctx is canceled or listener fails. It
 // then closes the connections of the machines and lets the requests in progress
 // finish.
-func Serve(ctx context.Context, listener net.Listener, machines Machines) error {
-	s := newServer(machines)
+func Serve(ctx context.Context, listener net.Listener, database Database) error {
+	s := newServer(database)
 	httpServer := s.httpServer()
 
 	failed := make(chan error, 1)

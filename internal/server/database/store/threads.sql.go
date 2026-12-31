@@ -113,6 +113,22 @@ func (q *Queries) CreateThread(ctx context.Context, arg CreateThreadParams) (Thr
 	return i, err
 }
 
+const isThreadOfAnotherTeam = `-- name: IsThreadOfAnotherTeam :one
+select exists (select from threads where id = $1 and team_id <> $2)
+`
+
+type IsThreadOfAnotherTeamParams struct {
+	ID     uuid.UUID
+	TeamID uuid.UUID
+}
+
+func (q *Queries) IsThreadOfAnotherTeam(ctx context.Context, arg IsThreadOfAnotherTeamParams) (bool, error) {
+	row := q.db.QueryRow(ctx, isThreadOfAnotherTeam, arg.ID, arg.TeamID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const listMessages = `-- name: ListMessages :many
 select messages.id, messages.sender_id, messages.created_at, messages.question_id, messages.state, messages.parts from messages
 join questions on questions.id = messages.question_id

@@ -29,7 +29,7 @@ func (c closure) Error() string { return c.reason }
 var (
 	stopping    = closure{websocket.StatusGoingAway, "the server is stopping"}
 	tooBig      = closure{websocket.StatusMessageTooBig, "the message is over the maximum size"}
-	uncheckable = closure{websocket.StatusTryAgainLater, "the token cannot be checked for now"}
+	uncheckable = closure{websocket.StatusTryAgainLater, "the token or a message cannot be checked for now"}
 
 	revoked            = closure{protocol.CloseRevoked, "the token is no longer valid"}
 	replaced           = closure{protocol.CloseReplaced, "the machine opened another connection"}
@@ -61,8 +61,8 @@ func (c *connection) close(reason error) {
 	_ = c.socket.CloseNow()
 }
 
-// tcpConn is what carries a WebSocket. It remembers whether the client sent
-// anything.
+// tcpConn is what carries a WebSocket. It remembers whether the client gave
+// a sign of life.
 type tcpConn struct {
 	net.Conn
 	heard atomic.Bool

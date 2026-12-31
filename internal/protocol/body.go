@@ -35,9 +35,10 @@ type Hello struct {
 	Build string `json:"build" doc:"Version of Mikoshi that the sender runs."`
 }
 
-// Status says what a developer is working on.
+// Status says what a developer is working on, to one of their teams.
 type Status struct {
-	Session *Session `json:"session,omitzero" doc:"The active session. Absent when there is none."`
+	Team    uuid.UUID `json:"team" doc:"ID of the team that receives this status."`
+	Session *Session  `json:"session,omitzero" doc:"The active session for this team. Absent when there is none."`
 }
 
 // Session describes the active session of a machine.
@@ -50,6 +51,7 @@ type Session struct {
 // Question asks something to the agent of a teammate. The ID of this message
 // becomes the ID of the question.
 type Question struct {
+	Team     uuid.UUID `json:"team" doc:"ID of the team. The question and its thread stay inside."`
 	Thread   uuid.UUID `json:"thread" doc:"ID of the thread. A new ID starts a new thread."`
 	Teammate string    `json:"teammate" doc:"Who is asked, on the way to the server. Who asks, on the way to a machine."`
 	Parts    []Part    `json:"parts" doc:"The question. At least one part."`
@@ -116,13 +118,16 @@ func (e Error) Error() string {
 // Code names a reason to refuse a message.
 type Code string
 
-// Every reason for which Decode refuses a message.
+// Every reason to refuse a message. Decode finds all of them, except the last two,
+// which need the database.
 const (
 	CodeInvalid            Code = "invalid_message"
 	CodeTooLarge           Code = "too_large"
 	CodeUnknownType        Code = "unknown_type"
 	CodeUnsupportedPart    Code = "unsupported_part"
 	CodeUnsupportedVersion Code = "unsupported_version"
+	CodeUnknownTeam        Code = "unknown_team"
+	CodeUnavailableThread  Code = "unavailable_thread"
 )
 
 // CodeDescription explains a code in the docs.
@@ -139,6 +144,8 @@ func Codes() []CodeDescription {
 		{CodeUnknownType, "The type of the message does not exist."},
 		{CodeUnsupportedPart, "A part is not a text, the only supported kind."},
 		{CodeUnsupportedVersion, "The two sides do not use the same version of the protocol."},
+		{CodeUnknownTeam, "The sender is in no team with this ID. The error does not say whether the team exists."},
+		{CodeUnavailableThread, "The ID of the thread cannot be used in this team."},
 	}
 }
 
@@ -169,9 +176,10 @@ func (h Hello) validate() error {
 
 func (s Status) validate() error {
 	if s.Session == nil {
-		return nil
+		return requiredID("team", s.Team)
 	}
 	return errors.Join(
+		requiredID("team", s.Team),
 		requiredText("session.repository", s.Session.Repository),
 		storableText("session.branch", s.Session.Branch),
 		storableText("session.task", s.Session.Task),
@@ -179,7 +187,7 @@ func (s Status) validate() error {
 }
 
 func (q Question) validate() error {
-	return errors.Join(requiredID("thread", q.Thread), requiredText("teammate", q.Teammate), requiredParts(q.Parts))
+	return errors.Join(requiredID("team", q.Team), requiredID("thread", q.Thread), requiredText("teammate", q.Teammate), requiredParts(q.Parts))
 }
 
 func (d Detail) validate() error {
@@ -277,17 +285,19 @@ func define[T Body](sender, summary string, example T) Definition {
 // Definitions lists every type of message.
 func Definitions() []Definition {
 	const both = "Both sides"
+	team := uuid.MustParse("0197a3c2-5d8a-7b36-a1f4-9c2e7b0d6a18")
 	question := uuid.MustParse("0197a3c2-7b1e-7c4d-9a52-3f6e8d1b2c4a")
 	thread := uuid.MustParse("0197a3c2-6f05-7d21-8e3b-5a9c0d7e1f42")
 	text := func(text string) []Part { return []Part{{Text: text}} }
 
 	return []Definition{
 		define(both, "The first message of a connection.", Hello{Build: "1.2.3"}),
-		define("Local program", "What the developer is working on.", Status{
+		define("Local program", "What the developer is working on, for one of their teams.", Status{
+			Team:    team,
 			Session: &Session{Repository: "payments", Branch: "fix/retries", Task: "Stop charging a card twice"},
 		}),
 		define(both, "A question for the agent of a teammate. The server passes it on.", Question{
-			Thread: thread, Teammate: "bob", Parts: text("Why does it stop after 7 retries?"),
+			Team: team, Thread: thread, Teammate: "bob", Parts: text("Why does it stop after 7 retries?"),
 		}),
 		define(both, "The detail that the agent asked for, from the one who asked the question. The server passes it on.", Detail{
 			Question: question, Parts: text("Only for the cards of one bank."),

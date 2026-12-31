@@ -19,7 +19,7 @@ const (
 	// would misread a message: a new type, a new state, a new required field, or a
 	// field that changes meaning. A new optional field does not count, because
 	// unknown fields are ignored.
-	Version = 2
+	Version = 3
 
 	// MaxSize is the size in bytes of the largest message, once encoded.
 	MaxSize = 256 * 1024

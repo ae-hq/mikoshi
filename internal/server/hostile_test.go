@@ -150,15 +150,15 @@ func pipe(t *testing.T, listener *memorynet.Listener) net.Conn {
 	return raw
 }
 
-// gatedMachines holds the first answer until the gate opens, like a slow query.
-type gatedMachines struct {
-	Machines
+// gatedDatabase holds the first answer until the gate opens, like a slow query.
+type gatedDatabase struct {
+	Database
 	held atomic.Bool
 	gate chan struct{}
 }
 
-func (g *gatedMachines) FindActiveMachine(ctx context.Context, hash []byte) (machine store.Machine, err error) {
-	machine, err = g.Machines.FindActiveMachine(ctx, hash)
+func (g *gatedDatabase) FindActiveMachine(ctx context.Context, hash []byte) (machine store.Machine, err error) {
+	machine, err = g.Database.FindActiveMachine(ctx, hash)
 	if g.held.CompareAndSwap(false, true) {
 		select {
 		case <-g.gate:
@@ -184,13 +184,13 @@ func handlers() int {
 }
 
 // startServe runs Serve in memory. stop cancels it and returns its result.
-func startServe(t *testing.T, machines Machines) (listener *memorynet.Listener, stop func() <-chan error) {
+func startServe(t *testing.T, database Database) (listener *memorynet.Listener, stop func() <-chan error) {
 	t.Helper()
 	listener = memorynet.Listen()
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 	done := make(chan error, 1)
-	go func() { done <- Serve(ctx, listener, machines) }()
+	go func() { done <- Serve(ctx, listener, database) }()
 	return listener, func() <-chan error { cancel(); return done }
 }
 
@@ -304,7 +304,7 @@ func TestServeStopsInTimeWithStuckClients(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		t.Cleanup(letClientsLeave)
 		const each = 5
-		machines := &fakeMachines{tokens: map[string]uuid.UUID{}}
+		machines := &fakeDatabase{tokens: map[string]uuid.UUID{}}
 		listener, stop := startServe(t, machines)
 		add := func() net.Conn {
 			token := uuid.New().String()
@@ -344,8 +344,8 @@ func TestServeStopsInTimeWithStuckClients(t *testing.T) {
 // The program exits when Serve returns, so the client must have its answer by then.
 func TestServeAnswersAConnectionThatArrivesBeforeTheStop(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		machines := &gatedMachines{
-			Machines: &fakeMachines{tokens: map[string]uuid.UUID{"alice": uuid.New()}}, gate: make(chan struct{}),
+		machines := &gatedDatabase{
+			Database: &fakeDatabase{tokens: map[string]uuid.UUID{"alice": uuid.New()}}, gate: make(chan struct{}),
 		}
 		listener, stop := startServe(t, machines)
 		raw := pipe(t, listener)
@@ -388,8 +388,8 @@ func TestServeAnswersAConnectionThatArrivesBeforeTheStop(t *testing.T) {
 func TestAnAbandonedAttemptDoesNotReplaceANewerConnection(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h := newHarness(t)
-		machines := &gatedMachines{Machines: h.machines, gate: make(chan struct{})}
-		h.server.machines = machines
+		machines := &gatedDatabase{Database: h.machines, gate: make(chan struct{})}
+		h.server.database = machines
 		abandoned := pipe(t, h.listener)
 		t.Cleanup(func() { _ = abandoned.Close() })
 		if _, err := abandoned.Write(request("alice")); err != nil {
@@ -418,8 +418,8 @@ func TestAnAbandonedAttemptDoesNotReplaceANewerConnection(t *testing.T) {
 func TestATokenRevokedDuringTheHandshake(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h := newHarness(t)
-		machines := &gatedMachines{Machines: h.machines, gate: make(chan struct{})}
-		h.server.machines = machines
+		machines := &gatedDatabase{Database: h.machines, gate: make(chan struct{})}
+		h.server.database = machines
 		opened := make(chan (<-chan ending))
 		go func() {
 			raw := pipe(t, h.listener)
@@ -440,7 +440,7 @@ func TestATokenRevokedDuringTheHandshake(t *testing.T) {
 func TestAClientThatVanishesDuringTheHandshake(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h := newHarness(t)
-		h.server.machines = &gatedMachines{Machines: h.machines, gate: make(chan struct{})}
+		h.server.database = &gatedDatabase{Database: h.machines, gate: make(chan struct{})}
 		conn, _ := dialAfterVanishing(h)
 		code := answerPings(conn)
 		time.Sleep(time.Minute)
@@ -538,7 +538,7 @@ func TestTheLimitCoversEveryFragment(t *testing.T) {
 // connection, which can destroy the close code before the client reads it.
 func TestAnOversizedMessageIsExplainedOverTCP(t *testing.T) {
 	const tries = 20
-	s := newServer(&fakeMachines{tokens: map[string]uuid.UUID{"alice": uuid.New()}})
+	s := newServer(&fakeDatabase{tokens: map[string]uuid.UUID{"alice": uuid.New()}})
 	httpServer := httptest.NewServer(s.handler())
 	t.Cleanup(func() {
 		s.connections.stop()
@@ -671,7 +671,7 @@ func TestAPingFloodWithoutReading(t *testing.T) {
 
 func TestAStormOfConnectionsLeavesNothing(t *testing.T) {
 	const workers, rounds = 8, 40
-	machines := &fakeMachines{tokens: map[string]uuid.UUID{"alice": uuid.New(), "bob": uuid.New()}}
+	machines := &fakeDatabase{tokens: map[string]uuid.UUID{"alice": uuid.New(), "bob": uuid.New()}}
 	s := newServer(machines)
 	httpServer := httptest.NewServer(s.handler())
 	t.Cleanup(httpServer.Close)
@@ -738,7 +738,7 @@ func TestServeClosesTheConnectionsWhenTheListenerFails(t *testing.T) {
 		listener := failingListener{memorynet.Listen()}
 		done := make(chan error, 1)
 		go func() {
-			done <- Serve(t.Context(), listener, &fakeMachines{tokens: map[string]uuid.UUID{"alice": uuid.New()}})
+			done <- Serve(t.Context(), listener, &fakeDatabase{tokens: map[string]uuid.UUID{"alice": uuid.New()}})
 		}()
 		raw := pipe(t, listener.Listener)
 		connectRaw(t, raw, "alice")
