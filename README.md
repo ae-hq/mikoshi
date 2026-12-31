@@ -10,7 +10,7 @@
 <p align="center">
   <a href="https://github.com/madaagain/mikoshi/actions/workflows/ci.yml?query=branch%3Adevelop"><img src="https://github.com/madaagain/mikoshi/actions/workflows/ci.yml/badge.svg?branch=develop" alt="CI status"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-171713" alt="License: MIT"></a>
-  <img src="https://img.shields.io/badge/status-early_development-acb51a" alt="Status: early development">
+  <img src="https://img.shields.io/badge/status-early_development-5b6f00" alt="Status: early development">
   <a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/contributions-welcome-171713" alt="Contributions are welcome"></a>
 </p>
 
