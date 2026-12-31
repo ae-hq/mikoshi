@@ -319,7 +319,7 @@ func TestAnotherVersionOfTheProtocolStopsTheProgram(t *testing.T) {
 		n := newNetwork()
 		codes := make(chan websocket.StatusCode, 1)
 		n.serveSocket(t, func(socket *websocket.Conn) {
-			message := `{"version":2,"type":"hello","id":"0197a3c2-7b1e-7c4d-9a52-3f6e8d1b2c4a","body":{}}`
+			message := `{"version":1,"type":"hello","id":"0197a3c2-7b1e-7c4d-9a52-3f6e8d1b2c4a","body":{}}`
 			if err := socket.Write(t.Context(), websocket.MessageText, []byte(message)); err != nil {
 				t.Error(err)
 			}
@@ -577,7 +577,7 @@ func TestAnotherVersionStopsTheProgramWhenTheServerReadsNothing(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		n := newNetwork()
 		n.serveSocket(t, func(socket *websocket.Conn) {
-			message := `{"version":2,"type":"hello","id":"0197a3c2-7b1e-7c4d-9a52-3f6e8d1b2c4a","body":{}}`
+			message := `{"version":1,"type":"hello","id":"0197a3c2-7b1e-7c4d-9a52-3f6e8d1b2c4a","body":{}}`
 			_ = socket.Write(t.Context(), websocket.MessageText, []byte(message))
 			<-t.Context().Done()
 		})

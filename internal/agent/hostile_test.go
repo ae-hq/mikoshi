@@ -417,7 +417,7 @@ func TestAnotherVersionStopsTheProgramEvenWhenTheServerLeaves(t *testing.T) {
 			}
 			attempts.Add(1)
 			if upgrade(conn) == nil {
-				_, _ = conn.Write(frame(final|text, encode(t, 2, protocol.Hello{Build: "2.0.0"})))
+				_, _ = conn.Write(frame(final|text, encode(t, protocol.Version+1, protocol.Hello{Build: "2.0.0"})))
 			}
 			_ = conn.Close()
 		}

@@ -28,6 +28,64 @@ The teammate's own session is never interrupted.
 [Session copies](../contributing/session-copies/) reports the tests behind step 3
 and their limits.
 
+## Questions and A2A
+
+[A2A](https://a2a-protocol.org/latest/specification/) is an open protocol that
+lets agents talk to each other. Mikoshi uses its names, its states and its rules,
+from version 1.0, so that agents from outside can join later.
+
+| A2A                                   | Mikoshi                                                   |
+| ------------------------------------- | --------------------------------------------------------- |
+| Context                               | A thread                                                  |
+| Task                                  | A question and its progress                               |
+| Message that starts a task            | `question`                                                |
+| Message that continues a task         | `detail`                                                  |
+| Status update, cancellation           | `update`                                                  |
+| Artifact, the result of a task        | The parts of an `update` that says `completed`            |
+| Part                                  | A part. Only text exists for now, and the rest is refused |
+| The task returned to the one who asks | `ack`: the server has stored the message                  |
+| Errors                                | `error`, with our own codes                               |
+| Protocol version                      | The version in every message                              |
+| Agent Card                            | The profile of an agent                                   |
+
+### States
+
+A question has the [states of A2A](../reference/protocol/#states-of-a-question),
+in lower case and without their prefix: `TASK_STATE_INPUT_REQUIRED` becomes
+`input_required`. Our own cases need no other state:
+
+| Case                                | State                                              |
+| ----------------------------------- | -------------------------------------------------- |
+| The machine is offline              | `submitted`, until it connects                     |
+| The agent needs a detail            | `input_required`, then `submitted` with the detail |
+| The copy of the session fails       | `failed`                                           |
+| Nobody answered in time             | `failed`. The server sets it, from any open state  |
+| No session works for this team      | `rejected`                                         |
+| The one who asks changes their mind | `canceled`                                         |
+
+A final state never changes. To ask again, an agent sends a new question in the
+same thread.
+
+Two states of A2A are left out. `TASK_STATE_AUTH_REQUIRED` asks for a permission,
+and a read-only copy has none to ask for. `TASK_STATE_UNSPECIFIED` means that the
+state is unknown, and a question always has one.
+
+### What stays ours
+
+- **The connection.** A2A expects the agent that is asked to be a server that
+  others can reach. A laptop is not, so it opens the connection itself.
+- **The IDs.** In A2A, the agent that is asked creates the ID of a task. Here, the
+  ID of a question comes from the machine that asks, so that a question sent twice
+  is stored once.
+- **The answer.** A2A keeps the result of a task apart from its state, and can send
+  them one after the other. Here, one `update` carries both, so that one never
+  arrives without the other.
+- **The order of the states.** A2A only says which ones are final. We also refuse a
+  `detail` that the agent did not ask for: it would reach a copy that is already
+  answering.
+- **`hello` and `status`.** A2A has no message to open a connection, nor to say
+  what someone is working on.
+
 ## Teams
 
 A team is a closed space: its statuses, questions and threads never leave it. A

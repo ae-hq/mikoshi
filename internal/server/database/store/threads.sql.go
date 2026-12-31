@@ -11,28 +11,72 @@ import (
 	"uuid"
 )
 
+const changeQuestionState = `-- name: ChangeQuestionState :execrows
+update questions set state = $1, updated_at = now()
+where id = $2 and state = any($3::text[])
+`
+
+type ChangeQuestionStateParams struct {
+	State      string
+	ID         uuid.UUID
+	FromStates []string
+}
+
+// ChangeQuestionState returns 0 when the question is not in one of the states
+// that it can leave for the new one.
+func (q *Queries) ChangeQuestionState(ctx context.Context, arg ChangeQuestionStateParams) (int64, error) {
+	result, err := q.db.Exec(ctx, changeQuestionState, arg.State, arg.ID, arg.FromStates)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const createMessage = `-- name: CreateMessage :execrows
-insert into messages (id, thread_id, sender_id, reply_to, body) values ($1, $2, $3, $4, $5)
+insert into messages (id, question_id, sender_id, state, parts) values ($1, $2, $3, $4, $5)
 on conflict (id) do nothing
 `
 
 type CreateMessageParams struct {
-	ID       uuid.UUID
-	ThreadID uuid.UUID
-	SenderID uuid.UUID
-	ReplyTo  *uuid.UUID
-	Body     string
+	ID         uuid.UUID
+	QuestionID uuid.UUID
+	SenderID   *uuid.UUID
+	State      string
+	Parts      []byte
 }
 
-// CreateMessage returns 0 when a message with this ID is already stored.
+// CreateMessage returns 0 when a message with this ID is already stored. Such a
+// message must change nothing, so call it before ChangeQuestionState, in the same
+// transaction. The question refuses the message, and the transaction must be rolled
+// back, when ChangeQuestionState returns 0 or when messages_final_key fails because
+// the question already ended.
 func (q *Queries) CreateMessage(ctx context.Context, arg CreateMessageParams) (int64, error) {
 	result, err := q.db.Exec(ctx, createMessage,
 		arg.ID,
-		arg.ThreadID,
+		arg.QuestionID,
 		arg.SenderID,
-		arg.ReplyTo,
-		arg.Body,
+		arg.State,
+		arg.Parts,
 	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const createQuestion = `-- name: CreateQuestion :execrows
+insert into questions (id, thread_id) values ($1, $2)
+on conflict (id) do nothing
+`
+
+type CreateQuestionParams struct {
+	ID       uuid.UUID
+	ThreadID uuid.UUID
+}
+
+// CreateQuestion returns 0 when a question with this ID is already stored.
+func (q *Queries) CreateQuestion(ctx context.Context, arg CreateQuestionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, createQuestion, arg.ID, arg.ThreadID)
 	if err != nil {
 		return 0, err
 	}
@@ -70,7 +114,10 @@ func (q *Queries) CreateThread(ctx context.Context, arg CreateThreadParams) (Thr
 }
 
 const listMessages = `-- name: ListMessages :many
-select id, thread_id, sender_id, reply_to, body, created_at from messages where thread_id = $1 order by created_at, id
+select messages.id, messages.sender_id, messages.created_at, messages.question_id, messages.state, messages.parts from messages
+join questions on questions.id = messages.question_id
+where questions.thread_id = $1
+order by messages.created_at, messages.id
 `
 
 func (q *Queries) ListMessages(ctx context.Context, threadID uuid.UUID) ([]Message, error) {
@@ -84,11 +131,41 @@ func (q *Queries) ListMessages(ctx context.Context, threadID uuid.UUID) ([]Messa
 		var i Message
 		if err := rows.Scan(
 			&i.ID,
-			&i.ThreadID,
 			&i.SenderID,
-			&i.ReplyTo,
-			&i.Body,
 			&i.CreatedAt,
+			&i.QuestionID,
+			&i.State,
+			&i.Parts,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listQuestions = `-- name: ListQuestions :many
+select id, thread_id, state, created_at, updated_at from questions where thread_id = $1 order by created_at, id
+`
+
+func (q *Queries) ListQuestions(ctx context.Context, threadID uuid.UUID) ([]Question, error) {
+	rows, err := q.db.Query(ctx, listQuestions, threadID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Question
+	for rows.Next() {
+		var i Question
+		if err := rows.Scan(
+			&i.ID,
+			&i.ThreadID,
+			&i.State,
+			&i.CreatedAt,
+			&i.UpdatedAt,
 		); err != nil {
 			return nil, err
 		}

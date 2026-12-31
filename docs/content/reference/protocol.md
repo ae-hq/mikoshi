@@ -16,7 +16,7 @@ Every message is a JSON object with four required fields:
 
 | Field | Description |
 | --- | --- |
-| `version` | Version of the protocol, now 1. |
+| `version` | Version of the protocol, now 2. |
 | `type` | One of the types below. |
 | `id` | Unique ID of the message, a UUID. A message sent again keeps its ID, so the receiver can recognize it. |
 | `body` | An object whose fields depend on the type. |
@@ -42,7 +42,7 @@ Sent by: both sides.
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "type": "hello",
   "id": "0197a3c2-8d40-7f16-b7c5-2e9f4a6b8d03",
   "body": {
@@ -66,7 +66,7 @@ Sent by: local program.
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "type": "status",
   "id": "0197a3c2-8d40-7f16-b7c5-2e9f4a6b8d03",
   "body": {
@@ -89,40 +89,80 @@ Sent by: both sides.
 | --- | --- | --- |
 | `thread` | Yes | ID of the thread. A new ID starts a new thread. |
 | `teammate` | Yes | Who is asked, on the way to the server. Who asks, on the way to a machine. |
-| `text` | Yes | The question. |
+| `parts` | Yes | The question. At least one part. |
+| `parts[].text` | Yes | A text, the only kind of part for now. |
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "type": "question",
   "id": "0197a3c2-8d40-7f16-b7c5-2e9f4a6b8d03",
   "body": {
     "thread": "0197a3c2-6f05-7d21-8e3b-5a9c0d7e1f42",
     "teammate": "bob",
-    "text": "Why does it stop after 7 retries?"
+    "parts": [
+      {
+        "text": "Why does it stop after 7 retries?"
+      }
+    ]
   }
 }
 ```
 
-## answer
+## detail
 
-The answer to a question. The server passes it on.
+The detail that the agent asked for, from the one who asked the question. The server passes it on.
 
 Sent by: both sides.
 
 | Field | Required | Description |
 | --- | --- | --- |
-| `replyTo` | Yes | ID of the question. |
-| `text` | Yes | The answer. |
+| `question` | Yes | ID of the question. |
+| `parts` | Yes | The detail. At least one part. |
+| `parts[].text` | Yes | A text, the only kind of part for now. |
 
 ```json
 {
-  "version": 1,
-  "type": "answer",
+  "version": 2,
+  "type": "detail",
   "id": "0197a3c2-8d40-7f16-b7c5-2e9f4a6b8d03",
   "body": {
-    "replyTo": "0197a3c2-7b1e-7c4d-9a52-3f6e8d1b2c4a",
-    "text": "The bank blocks the card after that."
+    "question": "0197a3c2-7b1e-7c4d-9a52-3f6e8d1b2c4a",
+    "parts": [
+      {
+        "text": "Only for the cards of one bank."
+      }
+    ]
+  }
+}
+```
+
+## update
+
+A question moves forward: the agent answers it, asks for a detail or gives up, or the one who asked cancels it. The server passes it on.
+
+Sent by: both sides.
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `question` | Yes | ID of the question. |
+| `state` | Yes | The new state, one of those below except `submitted`. |
+| `parts` | No | What comes with the state: the answer, the detail to give, or the reason. Only `working` and `canceled` can do without it. |
+| `parts[].text` | Yes | A text, the only kind of part for now. |
+
+```json
+{
+  "version": 2,
+  "type": "update",
+  "id": "0197a3c2-8d40-7f16-b7c5-2e9f4a6b8d03",
+  "body": {
+    "question": "0197a3c2-7b1e-7c4d-9a52-3f6e8d1b2c4a",
+    "state": "completed",
+    "parts": [
+      {
+        "text": "The bank blocks the card after that."
+      }
+    ]
   }
 }
 ```
@@ -139,7 +179,7 @@ Sent by: both sides.
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "type": "ack",
   "id": "0197a3c2-8d40-7f16-b7c5-2e9f4a6b8d03",
   "body": {
@@ -162,16 +202,31 @@ Sent by: both sides.
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "type": "error",
   "id": "0197a3c2-8d40-7f16-b7c5-2e9f4a6b8d03",
   "body": {
     "replyTo": "0197a3c2-7b1e-7c4d-9a52-3f6e8d1b2c4a",
     "code": "invalid_message",
-    "message": "text is missing"
+    "message": "parts is missing"
   }
 }
 ```
+
+## States of a question
+
+Every question ends in a final state, which never changes. The server must refuse
+a change that is not in this table.
+
+| State | Meaning | Comes after | Final |
+| --- | --- | --- | --- |
+| `submitted` | The server keeps the question until the machine takes it, even if it is offline. A question starts here, and comes back here with each `detail`. | `input_required` | No |
+| `working` | The agent is looking for the answer. A machine that starts again after a crash says it again. | `submitted`, `working` | No |
+| `input_required` | The agent needs a detail from the one who asks. | `submitted`, `working` | No |
+| `completed` | The agent answered. | `submitted`, `working` | Yes |
+| `failed` | Something went wrong, or nobody answered in time. | `submitted`, `working`, `input_required` | Yes |
+| `rejected` | The machine will not answer, for example because it has no session for this team. | `submitted`, `working` | Yes |
+| `canceled` | The one who asks does not need the answer anymore. | `submitted`, `working`, `input_required` | Yes |
 
 ## Error codes
 
@@ -180,4 +235,5 @@ Sent by: both sides.
 | `invalid_message` | The message is not JSON, or one of its fields is missing or wrong. |
 | `too_large` | The message is over the maximum size. |
 | `unknown_type` | The type of the message does not exist. |
+| `unsupported_part` | A part is not a text, the only supported kind. |
 | `unsupported_version` | The two sides do not use the same version of the protocol. |

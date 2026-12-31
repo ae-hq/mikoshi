@@ -3,7 +3,7 @@
 //
 // The two ship in the same binary but run on different machines, often with
 // different versions, so nothing that Decode reads is trusted. The protocol
-// reference in the docs is generated from Definitions and Codes.
+// reference in the docs is generated from Definitions, States and Codes.
 package protocol
 
 import (
@@ -16,10 +16,10 @@ import (
 
 const (
 	// Version is the version of the protocol. It goes up when an older program
-	// would misread a message: a new type, a new required field, or a field that
-	// changes meaning. A new optional field does not count, because unknown
-	// fields are ignored.
-	Version = 1
+	// would misread a message: a new type, a new state, a new required field, or a
+	// field that changes meaning. A new optional field does not count, because
+	// unknown fields are ignored.
+	Version = 2
 
 	// MaxSize is the size in bytes of the largest message, once encoded.
 	MaxSize = 256 * 1024
@@ -119,6 +119,9 @@ func Decode(data []byte) (Message, error) {
 			return refuse(CodeInvalid, "body is missing")
 		}
 		body, err := definition.decode(received.Body)
+		if errors.Is(err, errUnsupportedPart) {
+			return refuse(CodeUnsupportedPart, "%s", errUnsupportedPart)
+		}
 		if err != nil {
 			return refuse(CodeInvalid, "a field of body has the wrong type")
 		}
