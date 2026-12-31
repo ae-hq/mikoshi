@@ -464,7 +464,7 @@ func TestAnotherVersionOfTheProtocolEndsTheConnection(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h := newHarness(t)
 		conn, _ := h.dial("alice")
-		message := `{"version":2,"type":"hello","id":"0197a3c2-7b1e-7c4d-9a52-3f6e8d1b2c4a","body":{}}`
+		message := `{"version":1,"type":"hello","id":"0197a3c2-7b1e-7c4d-9a52-3f6e8d1b2c4a","body":{}}`
 		if err := conn.Write(t.Context(), websocket.MessageText, []byte(message)); err != nil {
 			t.Fatal(err)
 		}
@@ -497,7 +497,7 @@ func TestAClientCannotHoldAConnectionThatCloses(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h := newHarness(t)
 		conn, raw := h.dial("alice")
-		message := `{"version":2,"type":"hello","id":"0197a3c2-7b1e-7c4d-9a52-3f6e8d1b2c4a","body":{}}`
+		message := `{"version":1,"type":"hello","id":"0197a3c2-7b1e-7c4d-9a52-3f6e8d1b2c4a","body":{}}`
 		if err := conn.Write(t.Context(), websocket.MessageText, []byte(message)); err != nil {
 			t.Fatal(err)
 		}

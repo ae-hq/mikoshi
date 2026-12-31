@@ -38,7 +38,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	messages, err := protocolPage(protocol.Definitions(), protocol.Codes())
+	messages, err := protocolPage(protocol.Definitions(), protocol.States(), protocol.Codes())
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -107,7 +107,7 @@ func apiPage(routes []server.Route) (string, error) {
 	return b.String(), nil
 }
 
-func protocolPage(definitions []protocol.Definition, codes []protocol.CodeDescription) (string, error) {
+func protocolPage(definitions []protocol.Definition, states []protocol.StateDescription, codes []protocol.CodeDescription) (string, error) {
 	var b strings.Builder
 	b.WriteString(header("Protocol", "Every message between the server and the local program.", "internal/protocol"))
 	fmt.Fprintf(&b, `
@@ -151,6 +151,27 @@ can always know why it was refused.
 		fmt.Fprintf(&b, "\n```json\n%s\n```\n", &example)
 	}
 
+	b.WriteString(`
+## States of a question
+
+Every question ends in a final state, which never changes. The server must refuse
+a change that is not in this table.
+
+| State | Meaning | Comes after | Final |
+| --- | --- | --- | --- |
+`)
+	for _, state := range states {
+		from := make([]string, len(state.From))
+		for i, previous := range state.From {
+			from[i] = "`" + string(previous) + "`"
+		}
+		final := "No"
+		if state.State.Final() {
+			final = "Yes"
+		}
+		fmt.Fprintf(&b, "| `%s` | %s | %s | %s |\n", state.State, state.Description, strings.Join(from, ", "), final)
+	}
+
 	b.WriteString("\n## Error codes\n\n| Code | Meaning |\n| --- | --- |\n")
 	for _, code := range codes {
 		fmt.Fprintf(&b, "| `%s` | %s |\n", code.Code, code.Description)
@@ -168,8 +189,11 @@ func writeFields(b *strings.Builder, prefix string, fields reflect.Type) {
 			required = "No"
 		}
 		fmt.Fprintf(b, "| `%s%s` | %s | %s |\n", prefix, name, required, field.Tag.Get("doc"))
-		if field.Type.Kind() == reflect.Pointer {
+		switch field.Type.Kind() {
+		case reflect.Pointer:
 			writeFields(b, prefix+name+".", field.Type.Elem())
+		case reflect.Slice:
+			writeFields(b, prefix+name+"[].", field.Type.Elem())
 		}
 	}
 }

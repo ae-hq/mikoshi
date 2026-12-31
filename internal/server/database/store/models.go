@@ -21,12 +21,20 @@ type Machine struct {
 }
 
 type Message struct {
+	ID         uuid.UUID
+	SenderID   *uuid.UUID
+	CreatedAt  time.Time
+	QuestionID uuid.UUID
+	State      string
+	Parts      []byte
+}
+
+type Question struct {
 	ID        uuid.UUID
 	ThreadID  uuid.UUID
-	SenderID  uuid.UUID
-	ReplyTo   *uuid.UUID
-	Body      string
+	State     string
 	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 type Team struct {
