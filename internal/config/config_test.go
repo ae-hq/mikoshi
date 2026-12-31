@@ -101,6 +101,24 @@ func TestLoadAgent(t *testing.T) {
 	}
 }
 
+func TestLoadAgentReadsTheTimeToAnswer(t *testing.T) {
+	for value, want := range map[string]time.Duration{
+		"": 5 * time.Minute, "1s": time.Second, "1m30s": 90 * time.Second,
+		"999ms": 0, "0": 0, "-1m": 0, "5": 0, "5 minutes": 0,
+	} {
+		t.Run(value, func(t *testing.T) {
+			got, err := LoadAgent(func(name string) string {
+				return map[string]string{
+					"MIKOSHI_SERVER_URL": "https://example.com", "MIKOSHI_TOKEN": "s3cret", "MIKOSHI_ANSWER_TIMEOUT": value,
+				}[name]
+			})
+			if got.AnswerTimeout != want || (err == nil) != (want != 0) {
+				t.Errorf("LoadAgent() = %v, %v, want %v", got.AnswerTimeout, err, want)
+			}
+		})
+	}
+}
+
 func TestLoadServerReadsTheExpiryOfQuestions(t *testing.T) {
 	for value, want := range map[string]time.Duration{
 		"": 72 * time.Hour, "1m": time.Minute, "36h30m": 36*time.Hour + 30*time.Minute,
