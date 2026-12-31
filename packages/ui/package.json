@@ -5,9 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./styles.css": "./src/styles.css",
-    "./tokens.css": "./src/tokens.css",
-    "./fonts.css": "./src/fonts.css"
+    "./styles.css": "./src/styles.css"
   },
   "scripts": {
     "storybook": "storybook dev --port 6006",
@@ -16,11 +14,9 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@fontsource-variable/geist-mono": "^6.0.0",
-    "@fontsource-variable/parkinsans": "^6.0.0",
-    "@fontsource-variable/special-gothic": "^6.0.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "lucide-react": "^1.96.0",
     "radix-ui": "^1.10.0",
     "tailwind-merge": "^3.7.3",
     "tailwindcss": "^4.3.5"
@@ -39,6 +35,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "storybook": "^11.1.0",
+    "storybook-addon-pseudo-states": "^11.1.0",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"
   }

@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// Prefix is the path the site is built for. See docs/site.mjs.
+// Prefix is the path the site is built for. See apps/docs/vite.config.ts.
 const Prefix = "/docs"
 
 // The folder is empty in a fresh clone. "make build" and the Dockerfile fill it.
@@ -45,7 +45,7 @@ func handler(site fs.FS) http.Handler {
 
 // cacheControl keeps the files that have a hash in their name for a year.
 func cacheControl(name string) string {
-	if strings.HasPrefix(name, "_astro/") {
+	if strings.HasPrefix(name, "assets/") {
 		return "public, max-age=31536000, immutable"
 	}
 	return "no-cache"

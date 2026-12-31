@@ -15,6 +15,10 @@ const component = [
   "ExportNamedDeclaration:has(> FunctionDeclaration[id.name=/^[A-Z]/], > ClassDeclaration)",
 ].join(", ");
 
+// A class for one state, such as hover:bg-tint or group-focus-within:underline.
+const stateVariant =
+  "(^|[\\s:])([a-z]+-)*(hover|focus|focus-visible|focus-within|active|enabled|disabled|checked|indeterminate|invalid|user-invalid|data-(active|checked|disabled|highlighted|pressed|selected)|aria-(busy|checked|current|disabled|invalid|pressed|selected))(\\u002f[\\w-]+)?:[^\\s]";
+
 const everywhere = [
   {
     selector: `Program > :matches(${component}) ~ :matches(${component})`,
@@ -33,6 +37,10 @@ const everywhere = [
     selector:
       ":matches(Literal[value=/#[0-9a-f]{3,8}\\b/i], Literal[value=/\\b(rgb|hsl|oklch)a?\\(/])",
     message: "No hardcoded color. Add a token to packages/ui/src/tokens.css.",
+  },
+  {
+    selector: `:matches(Literal[value=/${stateVariant}/], TemplateElement[value.raw=/${stateVariant}/])`,
+    message: "States are shared. Use the class `interactive` of packages/ui/src/states.css.",
   },
 ];
 
@@ -61,12 +69,12 @@ const storage = ["localStorage", "sessionStorage", "indexedDB"];
 const restrictGlobals = (names, message) => ["error", ...names.map((name) => ({ name, message }))];
 
 const genericUiPackages = {
-  group: ["radix-ui", "@radix-ui/*", "class-variance-authority"],
+  group: ["radix-ui", "@radix-ui/*", "class-variance-authority", "lucide-react"],
   message: "Generic UI components belong to packages/ui.",
 };
 
 export default defineConfig(
-  globalIgnores(["internal/docs/site", "**/dist/", "**/storybook-static/", "**/.astro/", "docs/"]),
+  globalIgnores(["internal/docs/site", "**/dist/", "**/storybook-static/"]),
   js.configs.recommended,
   { files: ["**/*.{js,mjs}"], languageOptions: { globals: globals.node } },
   {
@@ -77,12 +85,12 @@ export default defineConfig(
   },
   {
     files: ["{apps,packages}/**/*.tsx"],
-    extends: [
-      eslintReact.configs["strict-type-checked"],
-      jsxA11y.configs.strict,
-      tailwind.configs["recommended-error"],
-    ],
+    extends: [eslintReact.configs["strict-type-checked"], jsxA11y.configs.strict],
     languageOptions: { globals: globals.browser },
+  },
+  {
+    files: ["{apps,packages}/**/*.tsx", "{apps,packages}/*/src/**/*.ts"],
+    extends: [tailwind.configs["recommended-error"]],
     settings: { "better-tailwindcss": { cwd: "packages/ui", entryPoint: "src/styles.css" } },
     rules: {
       // The base layer sets classes in one long string on purpose.
@@ -94,6 +102,19 @@ export default defineConfig(
             {
               pattern: "^.*\\[.+\\].*$",
               message: "No hardcoded value. Use a token of packages/ui/src/tokens.css.",
+            },
+            {
+              pattern:
+                "^(.*:)?(border|divide|(inset-)?ring|outline|stroke)(-([xytrblse]|bs|be))?(-[1-9][0-9]*)?!?$",
+              message: "Lines have one width. Use border-line.",
+            },
+            {
+              pattern: "^(.*:)?-?z-[0-9]+!?$",
+              message: "Layers are ordered in packages/ui/src/tokens.css. Use one of them.",
+            },
+            {
+              pattern: "^(.*:)?(inset-|drop-)?shadow(?!-overlay$)(-.+)?$",
+              message: "Only what floats has a shadow. Use shadow-overlay.",
             },
           ],
         },
@@ -125,11 +146,11 @@ export default defineConfig(
     },
   },
   {
-    files: ["apps/web/src/**/*.{ts,tsx}"],
+    files: ["apps/*/src/**/*.{ts,tsx}"],
     rules: { "no-restricted-imports": ["error", { patterns: [genericUiPackages] }] },
   },
   {
-    files: ["apps/web/src/**/*.{ts,tsx}"],
+    files: ["apps/*/src/**/*.{ts,tsx}", "packages/site/src/**/*.{ts,tsx}"],
     ignores: ["**/api/**"],
     rules: {
       "no-restricted-globals": restrictGlobals(
@@ -168,7 +189,7 @@ export default defineConfig(
     },
   },
   {
-    files: ["apps/web/src/features/*/pages/**/*.tsx"],
+    files: ["apps/web/src/features/*/pages/**/*.tsx", "apps/docs/src/pages/**/*.tsx"],
     ignores: ["**/*.test.tsx"],
     rules: { "no-restricted-syntax": ["error", ...everywhere, ...inPages] },
   },

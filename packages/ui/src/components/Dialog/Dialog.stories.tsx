@@ -24,7 +24,7 @@ const meta = {
   args: {
     children: (
       <>
-        <DialogTrigger asChild>
+        <DialogTrigger>
           <Button variant="secondary">Open</Button>
         </DialogTrigger>
         <DialogContent size="sm">
@@ -33,7 +33,7 @@ const meta = {
             <DialogDescription>Description</DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <DialogClose asChild>
+            <DialogClose>
               <Button variant="soft">Cancel</Button>
             </DialogClose>
             <Button>Confirm</Button>

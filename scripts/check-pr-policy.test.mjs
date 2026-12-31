@@ -16,7 +16,7 @@ const check = (pullRequest) =>
   }).join("\n");
 
 const code = "internal/cli/cli.go";
-const docs = "docs/src/content/docs/reference/cli.md";
+const docs = "docs/content/reference/cli.md";
 const labels = ["docs-not-needed"];
 
 test("accepts a user-facing change with docs", () => {

@@ -8,10 +8,5 @@ export type CardTitleProps = ComponentProps<"h2"> & {
 };
 
 export function CardTitle({ as: Heading = "h2", className, ...props }: CardTitleProps) {
-  return (
-    <Heading
-      className={cn("font-display text-xl font-extrabold text-balance", className)}
-      {...props}
-    />
-  );
+  return <Heading className={cn("text-lg font-semibold text-balance", className)} {...props} />;
 }

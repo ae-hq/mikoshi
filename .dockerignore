@@ -3,14 +3,16 @@
 !internal
 internal/docs/site
 !docs
+!apps/docs
+!packages/site
 !packages/ui
 !package.json
 !pnpm-lock.yaml
 !pnpm-workspace.yaml
+!tsconfig.base.json
 !go.mod
 !go.sum
 !.commit
 **/node_modules
 **/dist
-**/.astro
 **/storybook-static

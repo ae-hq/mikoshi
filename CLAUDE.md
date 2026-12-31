@@ -1,8 +1,8 @@
 # Mikoshi
 
-Lets the coding agents of a team ask each other questions. Go server and local
-program in one binary, React web app. Early development: read
-`docs/src/content/docs/design.md` for the goal and the issues for the plan.
+Lets the agents of a team ask each other questions. Go server and local program
+in one binary, React web app. Early development: read
+`docs/content/design.md` for the goal and the issues for the plan.
 
 ## Commands
 
@@ -22,8 +22,11 @@ Run from the root. `make help` lists them all.
   program, and the messages they share
 - `internal/cli`, `internal/config`, `internal/version`: commands, environment
   variables, version
-- `apps/web`: web app. `packages/ui`: design system. `docs`: docs site, which
-  `internal/docs` serves at `/docs`.
+- `apps/web`: web app. `packages/ui`: design system. `packages/site`: what the
+  web app and the docs share.
+- `docs/content`: text of the docs, in Markdown. `apps/docs`: the site that shows
+  it, which `internal/docs` serves at `/docs`. A new page goes in the list of
+  `apps/docs/src/content.ts`.
 
 ## Branches
 
@@ -57,7 +60,7 @@ Run from the root. `make help` lists them all.
 - `apps/web/src/features/<feature>` holds `pages`, `components`, `hooks` and
   `api`. A feature never imports from another feature.
 - No abstraction before it has two real uses.
-- Follow the look described in `docs/src/content/docs/contributing/design-system.md`, and
+- Follow the look described in `docs/content/contributing/design-system.md`, and
   check new components in both modes in the Overview story.
 
 ## Rules

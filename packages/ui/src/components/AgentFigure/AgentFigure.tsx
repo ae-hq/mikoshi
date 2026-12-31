@@ -6,7 +6,7 @@ import type { Agent } from "../../figure/logos";
 import { runCanvas } from "../../figure/runCanvas";
 import { cn } from "../../lib/cn";
 
-const agentFigureVariants = cva("fill-figure text-figure-line", {
+const agentFigureVariants = cva("fill-figure text-figure-line accent-brand-vivid", {
   variants: {
     size: {
       sm: "size-16",

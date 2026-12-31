@@ -8,7 +8,7 @@ const TITLE =
 const REASON = /^docs not needed because:[ \t]*(\S.{9,})$/im;
 const LABEL = "docs-not-needed";
 
-const isDocs = (file) => file.startsWith("docs/src/content/");
+const isDocs = (file) => file.startsWith("docs/content/");
 const isTest = (file) => /(_test\.go|\.test\.tsx?)$/.test(file);
 const isUserFacing = (file) =>
   /^(cmd|internal|apps\/web\/src)\/|^apps\/web\/index\.html$/.test(file) && !isTest(file);

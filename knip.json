@@ -4,7 +4,8 @@
   "workspaces": {
     ".": { "entry": ["scripts/*.mjs"] },
     "packages/ui": {},
+    "packages/site": {},
     "apps/web": {},
-    "docs": { "entry": ["src/components/*.astro"] }
+    "apps/docs": { "entry": ["src/render.tsx"] }
   }
 }

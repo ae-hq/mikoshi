@@ -11,10 +11,10 @@ export type Stage = {
 
 const LONGEST_FRAME = 0.05;
 
-/** Colors come from the text and fill classes of the canvas. */
+/** Colors come from the text, fill and accent classes of the canvas. */
 function readColors(canvas: HTMLCanvasElement): FigureColors {
-  const { color, fill } = getComputedStyle(canvas);
-  return { line: color, fill };
+  const { color, fill, accentColor } = getComputedStyle(canvas);
+  return { line: color, fill, accent: accentColor };
 }
 
 /**

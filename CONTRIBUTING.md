@@ -34,19 +34,21 @@ Postgres on port 5480 and creates its tables.
 
 ## Find your way around
 
-| Folder              | Content                                        |
-| ------------------- | ---------------------------------------------- |
-| `cmd/mikoshi`       | Entry point of the binary                      |
-| `internal/server`   | HTTP server, and the database in `database`    |
-| `internal/agent`    | Local program that runs on each machine        |
-| `internal/protocol` | Messages that the two exchange                 |
-| `internal/cli`      | Commands of the binary                         |
-| `internal/config`   | Environment variables                          |
-| `apps/web`          | Web app, organized by feature                  |
-| `packages/ui`       | Design system                                  |
-| `docs`              | Documentation site, and guides for maintainers |
-| `internal/docs`     | Serves the documentation site at `/docs`       |
-| `scripts`, `tools`  | Checks used by the CI, and the docs generator  |
+| Folder              | Content                                       |
+| ------------------- | --------------------------------------------- |
+| `cmd/mikoshi`       | Entry point of the binary                     |
+| `internal/server`   | HTTP server, and the database in `database`   |
+| `internal/agent`    | Local program that runs on each machine       |
+| `internal/protocol` | Messages that the two exchange                |
+| `internal/cli`      | Commands of the binary                        |
+| `internal/config`   | Environment variables                         |
+| `apps/web`          | Web app, organized by feature                 |
+| `packages/ui`       | Design system                                 |
+| `packages/site`     | What the web app and the docs share           |
+| `docs`              | Text of the docs, and guides for maintainers  |
+| `apps/docs`         | Site that shows the docs                      |
+| `internal/docs`     | Serves the documentation site at `/docs`      |
+| `scripts`, `tools`  | Checks used by the CI, and the docs generator |
 
 ## Pick an issue or propose an idea
 
@@ -115,7 +117,7 @@ takes a few minutes the first time, because it downloads and builds the tools.
 | `make lint-web`        | Format, ESLint, file structure, dead and duplicated code, types     |
 | `make lint-ci`         | The workflow files                                                  |
 | `make test-go`         | Go tests, with the race detector, on a real Postgres                |
-| `make test-web`        | Web and design system tests, including the accessibility of stories |
+| `make test-web`        | Web, docs and design system tests, and accessibility of the stories |
 | `make test-scripts`    | Tests of the checks themselves                                      |
 | `make build`           | The binary, the web app, Storybook, and the docs with their links   |
 | `make scan-secrets`    | Secrets in the history of the current branch, with gitleaks         |
@@ -161,7 +163,7 @@ file per component, and replace its colors and sizes with our tokens.
 
 ## Update the docs
 
-Docs live in `docs/src/content/docs` and change in the same pull request as the
+Docs live in `docs/content` and change in the same pull request as the
 code. The CI fails if a change in `cmd`, `internal` or `apps/web/src` comes
 without one in the docs. Tests do not count.
 
@@ -173,7 +175,8 @@ without one in the docs. Tests do not count.
   `make generate` to turn the queries into Go code.
 - This guide is also a page of the docs. After editing `CONTRIBUTING.md`, run
   `make generate` too.
-- Write every other page by hand. Describe only what works today.
+- Write every other page by hand, in Markdown. Describe only what works today. A
+  new page goes in the list of `apps/docs/src/content.ts`.
 - If users cannot see any difference, say why in the pull request, on the line
   `Docs not needed because:`. A maintainer then adds the `docs-not-needed` label.
 

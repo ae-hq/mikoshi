@@ -8,7 +8,7 @@ const meta = {
   component: AgentCrowd,
   parameters: { layout: "fullscreen" },
   args: {
-    className: "grid min-h-dvh place-items-center bg-brand p-8",
+    className: "grid min-h-dvh place-items-center bg-brand-soft p-8",
     children: (
       <Card data-obstacle>
         <CardTitle>They go around this card</CardTitle>

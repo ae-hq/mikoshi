@@ -7,10 +7,10 @@ const preview: Preview = {
   parameters: { a11y: { test: "error" } },
   globalTypes: {
     theme: {
-      toolbar: { title: "Theme", icon: "mirror", items: ["system", "light", "dark"] },
+      toolbar: { title: "Theme", icon: "mirror", items: ["light", "dark"] },
     },
   },
-  initialGlobals: { theme: "system" },
+  initialGlobals: { theme: "light" },
   decorators: [
     (Story, { globals }) => {
       document.documentElement.dataset.theme = String(globals.theme);

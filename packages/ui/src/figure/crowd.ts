@@ -10,39 +10,66 @@ export type World = {
   pointer: Position | null;
   /** Areas that nobody enters, such as text. */
   obstacles: readonly Box[];
-  /** Areas to run across, but where nobody stays. */
-  quiet: readonly Box[];
 };
 export type Runner = Figure & {
   home: Position;
-  /** Place around the pointer. */
-  slot: Position;
-  /** Side to look at when resting at home. */
-  looks: 1 | -1;
+  /** Personal space, around the feet. Nobody else stands in it. */
+  radius: number;
+  /** How far from home it agrees to go. */
+  reach: number;
   speed: number;
+  /** Time to notice that the pointer moved, in seconds. */
   reaction: number;
-  /** Seconds left before a runner that rests notices that its target moved. */
-  wait: number;
-  /** Where a runner was going when it stopped, or null while it runs. */
-  rested: Position | null;
-  /** Where it is going, the closest it got, and for how long it has not got closer. */
+  /** Where it believes the pointer is, and how long that has been wrong. */
+  seen: Position | null;
+  late: number;
+  /** Where it goes, and the next point on the way, which is a corner when text is in between. */
   goal: Position;
+  step: Position;
+  /** The closest it got to that point, and for how long it has not got closer. */
   closest: number;
   stuck: number;
+  /** Seconds before it looks the other way while it rests. */
+  glance: number;
 };
 
 const AGENTS = Object.keys(LOGOS) as Agent[];
-const GOLDEN_ANGLE = 2.39996;
 const ARRIVED = 6;
-const WAKES_UP = 45;
-const GIVES_UP_AFTER = 1.5;
-/** The ground is seen from the front, so depth looks shorter than width. */
-const DEPTH = 1.7;
+const NOTICES = 20;
+const GIVES_UP_AFTER = 0.4;
+/** Around the pointer, a blocked one stays there. On the way home, it tries again. */
+const TRIES_AGAIN_AFTER = 1.2;
+/** Free space around the pointer. */
+const POINTER = 50;
+/** From the feet to the middle of the body, which is what comes to the pointer. */
+const WAIST = 50;
+/** Rounds of pushing per frame. One push can create another. */
+const ROUNDS = 8;
+/** The narrowest passage between text and the edge of the page. */
+const PASSAGE = 40;
+/** Average distance between two homes. */
+const SPACING = 114;
 /** Lets a runner follow the side of a box without counting as inside it. */
 const EDGE = 2;
 
 const distance = (a: Position, b: Position) => Math.hypot(a.x - b.x, a.y - b.y);
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
+
+/** Where the feet can be with the whole figure visible. */
+const stageOf = (scale: number, { width, height }: World): Box => ({
+  left: 36 * scale,
+  top: 108 * scale,
+  right: width - 36 * scale,
+  bottom: height - 8 * scale,
+});
+
+const keepIn = ({ x, y }: Position, stage: Box): Position => ({
+  x: clamp(x, stage.left, stage.right),
+  y: clamp(y, stage.top, stage.bottom),
+});
+
+const isOn = ({ x, y }: Position, { left, top, right, bottom }: Box) =>
+  x >= left && x <= right && y >= top && y <= bottom;
 
 /** The box to keep the feet out of, so that the whole figure avoids the obstacle. */
 function grow({ left, top, right, bottom }: Box, scale: number): Box {
@@ -54,17 +81,28 @@ function grow({ left, top, right, bottom }: Box, scale: number): Box {
   };
 }
 
+/** What to go around. A passage too narrow for one figure is closed. */
+function boxesOf(scale: number, world: World): Box[] {
+  const stage = stageOf(scale, world);
+  return world.obstacles.map((obstacle) => {
+    const box = grow(obstacle, scale);
+    if (box.left - stage.left < PASSAGE * scale) box.left = -world.width;
+    if (stage.right - box.right < PASSAGE * scale) box.right = 2 * world.width;
+    return box;
+  });
+}
+
 const isInside = ({ x, y }: Position, box: Box) =>
   x > box.left && x < box.right && y > box.top && y < box.bottom;
 
-function moveOut(point: Position, box: Box, { width, height }: World): Position {
+function moveOut(point: Position, box: Box, stage: Box): Position {
   if (!isInside(point, box)) return point;
   const exits = [
     { x: box.left, y: point.y },
     { x: box.right, y: point.y },
     { x: point.x, y: box.top },
     { x: point.x, y: box.bottom },
-  ].filter(({ x, y }) => x >= 0 && x <= width && y >= 0 && y <= height);
+  ].filter((exit) => isOn(exit, stage));
   return exits.sort((a, b) => distance(a, point) - distance(b, point))[0] ?? point;
 }
 
@@ -90,7 +128,7 @@ function crosses(from: Position, to: Position, box: Box): boolean {
 }
 
 /** The next point to run to: the target, or a corner of the box in the way. */
-function nextStep(from: Position, target: Position, boxes: readonly Box[], world: World): Position {
+function nextStep(from: Position, target: Position, boxes: readonly Box[], stage: Box): Position {
   const box = boxes.find((candidate) => crosses(from, target, candidate));
   if (box === undefined) return target;
   const corners = [
@@ -99,13 +137,7 @@ function nextStep(from: Position, target: Position, boxes: readonly Box[], world
     { x: box.left, y: box.bottom },
     { x: box.right, y: box.bottom },
   ].filter(
-    (corner) =>
-      corner.x >= 0 &&
-      corner.x <= world.width &&
-      corner.y >= 0 &&
-      corner.y <= world.height &&
-      distance(from, corner) > EDGE &&
-      !crosses(from, corner, box),
+    (corner) => isOn(corner, stage) && distance(from, corner) > EDGE && !crosses(from, corner, box),
   );
   // A corner that still has the box between it and the target needs one more turn.
   const detour = box.right - box.left + box.bottom - box.top;
@@ -123,83 +155,108 @@ function createRandom() {
   };
 }
 
-/** A free place near the bottom, higher up when text takes the room there. */
-function findHome(
-  share: number,
-  scale: number,
-  world: World,
-  taken: Position[],
-  random: () => number,
-) {
-  const boxes = [...world.obstacles, ...world.quiet].map((box) => grow(box, scale));
-  const isFree = (place: Position) =>
-    !boxes.some((box) => isInside(place, box)) &&
-    taken.every((other) => distance(place, other) > 50 * scale);
-  const side = 40 * scale;
-  const pick = (x: number, depth: number) => ({
-    x: side + x * (world.width - 2 * side),
-    y: Math.max(110 * scale, world.height - (12 + random() * depth) * scale),
-  });
-  for (let attempt = 0; attempt < 60; attempt += 1) {
-    const place = pick(attempt < 6 ? share : random(), 110 + attempt * 6);
-    if (isFree(place)) return place;
-  }
-  return pick(share, 110);
+/** The ground below the text, or everywhere around it when there is no room below. */
+function findGround(scale: number, world: World): Box {
+  const lowest = Math.max(0, ...world.obstacles.map((box) => grow(box, scale).bottom));
+  const bottom = world.height - 12 * scale;
+  const top = bottom - lowest > 60 * scale ? lowest : 0;
+  return {
+    left: 40 * scale,
+    top: Math.max(top, 108 * scale),
+    right: world.width - 40 * scale,
+    bottom,
+  };
 }
 
-/** Gives everyone a home that fits the world, from left to right. */
-export function placeHomes(crowd: readonly Runner[], scale: number, world: World) {
+/** How many figures fill the ground without a crush. */
+export function countFor(scale: number, world: World): number {
+  const { left, top, right, bottom } = findGround(scale, world);
+  const area = Math.max(0, right - left) * Math.max(0, bottom - top);
+  return clamp(Math.round(area / (SPACING * scale) ** 2), 6, 32);
+}
+
+/** Spreads homes evenly: each one is the most isolated of a few random places. */
+function findHomes(count: number, scale: number, world: World): Position[] {
   const random = createRandom();
+  const ground = findGround(scale, world);
+  const boxes = boxesOf(scale, world);
   const homes: Position[] = [];
-  [...crowd]
-    .sort((a, b) => a.home.x - b.home.x)
-    .forEach((runner, index) => {
-      runner.scale = scale;
-      runner.home = findHome((index + random()) / crowd.length, scale, world, homes, random);
-      homes.push(runner.home);
-    });
+  const isolation = (place: Position) =>
+    boxes.some((box) => isInside(place, box))
+      ? -1
+      : Math.min(Infinity, ...homes.map((home) => distance(home, place)));
+  while (homes.length < count) {
+    const places = Array.from({ length: 40 }, () => ({
+      x: ground.left + random() * (ground.right - ground.left),
+      y: ground.top + random() * (ground.bottom - ground.top),
+    }));
+    homes.push(places.reduce((best, place) => (isolation(place) > isolation(best) ? place : best)));
+  }
+  return homes.sort((a, b) => a.x - b.x);
 }
 
-/** Places a crowd just outside the edges, so that it runs in. */
-export function createCrowd(count: number, scale: number, world: World): Runner[] {
-  const random = createRandom();
-  const crowd = Array.from({ length: count }, (_, index): Runner => {
-    const angle = index * GOLDEN_ANGLE;
-    const radius = (50 + 23 * Math.sqrt(index)) * scale;
-    return {
-      agent: AGENTS[index % AGENTS.length] ?? "claude",
-      x: 0,
-      y: 0,
-      scale,
-      facing: 1,
-      looks: random() < 0.5 ? 1 : -1,
-      phase: random() * Math.PI * 2,
-      stride: 0,
-      home: { x: index, y: 0 },
-      slot: { x: Math.cos(angle) * radius, y: (Math.sin(angle) * radius) / DEPTH + 40 * scale },
-      speed: (270 + random() * 110) * scale,
-      reaction: 0.05 + random() * 0.4,
-      wait: 0,
-      rested: null,
-      goal: { x: 0, y: 0 },
-      closest: Infinity,
-      stuck: 0,
-    };
-  });
-  placeHomes(crowd, scale, world);
-  for (const runner of crowd) {
-    const side = runner.home.x < world.width / 2 ? -1 : 1;
-    runner.x = runner.home.x + side * (world.width / 2 + 60);
-    runner.y = runner.home.y;
-  }
-  return crowd;
+/** Someone who waits outside. It gets its place and its home from fitCrowd. */
+function createRunner(index: number, random: () => number): Runner {
+  return {
+    agent: AGENTS[index % AGENTS.length] ?? "claude",
+    x: 0,
+    y: 0,
+    scale: 1,
+    facing: random() < 0.5 ? 1 : -1,
+    phase: random() * Math.PI * 2,
+    stride: 0,
+    home: { x: 0, y: 0 },
+    radius: 29 + random() * 12,
+    reach: 220 + random() * 80,
+    speed: 290 + random() * 60,
+    reaction: 0.1 + random() * 0.4,
+    seen: null,
+    late: 0,
+    goal: { x: 0, y: 0 },
+    step: { x: 0, y: 0 },
+    closest: Infinity,
+    stuck: 0,
+    glance: random() * 8,
+  };
 }
+
+/**
+ * Fits the crowd to a new world: how many there are, and where they live. The new
+ * ones wait just outside the edges, so that they run in.
+ */
+export function fitCrowd(crowd: readonly Runner[], count: number, scale: number, world: World) {
+  const random = createRandom();
+  const boxes = boxesOf(scale, world);
+  const homes = findHomes(count, scale, world);
+  const kept = crowd.slice(0, count);
+  const fresh = homes.slice(kept.length).map((_, index) => {
+    const runner = createRunner(kept.length + index, random);
+    return { ...runner, x: random() * world.width };
+  });
+  // From left to right, so that nobody has to cross the page.
+  const everyone = [...kept, ...fresh].sort((a, b) => a.x - b.x);
+  everyone.forEach((runner, index) => {
+    const home = homes[index] ?? runner.home;
+    Object.assign(runner, { scale, home });
+    if (fresh.includes(runner)) {
+      const side = home.x < world.width / 2 ? -1 : 1;
+      runner.x = home.x + side * (world.width / 2 + 60);
+      runner.y = home.y;
+    } else if (boxes.some((box) => crosses(runner, home, box))) {
+      // The text moved in between, and there may be no way around it.
+      Object.assign(runner, home);
+    }
+  });
+  return everyone;
+}
+
+export const createCrowd = (count: number, scale: number, world: World) =>
+  fitCrowd([], count, scale, world);
 
 /** Puts everyone home at once, for people who prefer no motion. */
 export function settle(crowd: Runner[], world: World) {
   for (const runner of crowd) {
-    const target = targetOf(runner, { ...world, pointer: null });
-    Object.assign(runner, target, { stride: 0, rested: target, facing: runner.looks });
+    Object.assign(runner, keepOut(runner.home, runner.scale, world), { stride: 0, seen: null });
   }
   sortByDepth(crowd);
 }
@@ -209,95 +266,141 @@ function sortByDepth(crowd: Runner[]) {
   crowd.sort((a, b) => a.y - b.y);
 }
 
-function targetOf(runner: Runner, world: World): Position {
-  const { pointer, width, height, obstacles } = world;
-  const wanted =
-    pointer === null ? runner.home : { x: pointer.x + runner.slot.x, y: pointer.y + runner.slot.y };
-  const inWorld = {
-    x: clamp(wanted.x, 36 * runner.scale, width - 36 * runner.scale),
-    y: clamp(wanted.y, 108 * runner.scale, height - 8 * runner.scale),
+function keepOut(place: Position, scale: number, world: World): Position {
+  const stage = stageOf(scale, world);
+  return boxesOf(scale, world).reduce(
+    (point, box) => moveOut(point, box, stage),
+    keepIn(place, stage),
+  );
+}
+
+/** Follows the pointer with a delay, which differs for everyone. */
+function notice(runner: Runner, pointer: Position | null, seconds: number) {
+  const { seen } = runner;
+  const moved =
+    pointer === null || seen === null ? pointer !== seen : distance(pointer, seen) > NOTICES;
+  runner.late = moved ? runner.late + seconds : 0;
+  if (runner.late > runner.reaction) {
+    runner.seen = pointer;
+    runner.late = 0;
+  }
+}
+
+const waistAt = ({ x, y }: Position, scale: number): Position => ({ x, y: y + WAIST * scale });
+
+/** Toward the pointer, but never too far from home. So the crowd leans, and stays spread. */
+function goalOf({ seen, home, reach, scale }: Runner, world: World): Position {
+  if (seen === null) return keepOut(home, scale, world);
+  const wanted = waistAt(seen, scale);
+  const share = Math.min(1, (reach * scale) / Math.max(1, distance(home, wanted)));
+  const place = {
+    x: home.x + (wanted.x - home.x) * share,
+    y: home.y + (wanted.y - home.y) * share,
   };
-  return obstacles.reduce((point, box) => moveOut(point, grow(box, runner.scale), world), inWorld);
+  return keepOut(place, scale, world);
 }
 
-function rest(runner: Runner, target: Position) {
-  Object.assign(runner, { rested: target, wait: runner.reaction, closest: Infinity, stuck: 0 });
-}
-
-/** Wakes a runner up once its target has moved, after its reaction time. */
-function notice(runner: Runner, target: Position, seconds: number) {
-  if (runner.rested === null || distance(runner.rested, target) < WAKES_UP * runner.scale) return;
-  runner.wait -= seconds;
-  if (runner.wait <= 0) runner.rested = null;
-}
-
-function run(runner: Runner, target: Position, world: World, seconds: number) {
-  if (distance(runner.goal, target) > ARRIVED * runner.scale) {
-    Object.assign(runner, { goal: target, closest: Infinity, stuck: 0 });
-  }
-  const left = distance(runner, target);
-  if (left < runner.closest - ARRIVED * runner.scale) {
-    runner.closest = left;
-    runner.stuck = 0;
-  } else {
-    runner.stuck += seconds;
-  }
-  // The place may be taken, or have no way to it.
-  if (left < ARRIVED * runner.scale || runner.stuck > GIVES_UP_AFTER) {
-    rest(runner, target);
+/** Runs to its goal, and stops there, next to the pointer, or once others block the way. */
+function run(runner: Runner, world: World, seconds: number) {
+  const { scale, seen } = runner;
+  const stage = stageOf(scale, world);
+  const isOnStage = isOn(runner, stage);
+  const goal = goalOf(runner, world);
+  runner.goal = goal;
+  const left = distance(runner, goal);
+  const isNextToPointer =
+    seen !== null && distance(runner, waistAt(seen, scale)) < (POINTER + runner.radius) * scale;
+  if (isOnStage && (left < ARRIVED * scale || isNextToPointer)) {
+    Object.assign(runner, { closest: Infinity, stuck: 0 });
     return;
   }
-  const boxes = world.obstacles.map((box) => grow(box, runner.scale));
-  const step = nextStep(runner, target, boxes, world);
-  const speed = Math.min(runner.speed, left * 5 + 40);
-  const share = Math.min(1, (speed * seconds) / distance(runner, step));
-  if (Math.abs(step.x - runner.x) > 3) runner.facing = step.x > runner.x ? 1 : -1;
+
+  // From outside, it first comes straight in.
+  const step = isOnStage
+    ? nextStep(runner, goal, boxesOf(scale, world), stage)
+    : keepIn(runner, stage);
+  if (distance(runner.step, step) > ARRIVED * scale) {
+    Object.assign(runner, { step, closest: Infinity, stuck: 0 });
+  }
+  const way = distance(runner, step);
+  if (way < runner.closest - scale) Object.assign(runner, { closest: way, stuck: 0 });
+  else runner.stuck += seconds;
+  if (runner.stuck > GIVES_UP_AFTER) {
+    if (seen !== null || runner.stuck < TRIES_AGAIN_AFTER) return;
+    Object.assign(runner, { closest: Infinity, stuck: 0 });
+  }
+
+  const speed = Math.min(runner.speed * scale, left * 6 + 40);
+  const share = Math.min(1, (speed * seconds) / way);
   runner.x += (step.x - runner.x) * share;
   runner.y += (step.y - runner.y) * share;
 }
 
-/** Moves the legs as fast as the ground goes by, whatever the runner wanted. */
-function animate(runner: Runner, from: Position, seconds: number) {
-  const moved = distance(from, runner);
-  const stride = runner.rested === null ? Math.min(1, moved / seconds / (170 * runner.scale)) : 0;
-  runner.stride += (stride - runner.stride) * Math.min(1, seconds * 12);
-  runner.phase += (moved / (92 * runner.scale)) * Math.PI * 2;
+/** Around the pointer, the first ones there keep their place. At home, they let others pass. */
+const priority = (runner: Runner) =>
+  distance(runner, runner.goal) * (runner.seen === null ? -1 : 1);
+
+/**
+ * Clears the personal space of everyone. The one with priority keeps its place, and
+ * pushes the others back.
+ */
+function keepApart(crowd: readonly Runner[], world: World) {
+  const inOrder = [...crowd].sort((a, b) => priority(a) - priority(b));
+  for (let round = 0; round < ROUNDS; round += 1) {
+    inOrder.forEach((one, index) => {
+      for (const other of inOrder.slice(index + 1)) {
+        const gap = distance(one, other);
+        const room = (one.radius + other.radius) * one.scale;
+        if (gap >= room) continue;
+        const push = gap === 0 ? { x: 1, y: 0 } : { x: other.x - one.x, y: other.y - one.y };
+        const share = (room - gap) / (gap || 1);
+        // Against a wall there is no room to move back, so then both of them move.
+        const given = round < ROUNDS / 2 ? 0 : 0.5;
+        one.x -= push.x * share * given;
+        one.y -= push.y * share * given;
+        other.x += push.x * share * (1 - given);
+        other.y += push.y * share * (1 - given);
+      }
+    });
+    for (const runner of crowd) Object.assign(runner, keepOut(runner, runner.scale, world));
+  }
 }
 
-function keepApart(crowd: readonly Runner[], seconds: number) {
-  const strength = 1 - Math.exp(-7.5 * seconds);
-  crowd.forEach((one, index) => {
-    for (const other of crowd.slice(index + 1)) {
-      const dx = other.x - one.x;
-      const dy = (other.y - one.y) * DEPTH;
-      const gap = Math.hypot(dx, dy);
-      const room = 46 * one.scale;
-      if (gap > 0 && gap < room) {
-        const push = ((room - gap) / gap) * strength;
-        one.x -= dx * push;
-        other.x += dx * push;
-        one.y -= (dy / DEPTH) * push;
-        other.y += (dy / DEPTH) * push;
-      }
+/** Moves the legs as fast as the ground goes by, whatever the runner wanted. */
+function animate(runner: Runner, from: Position, seconds: number) {
+  const { scale, seen } = runner;
+  const moved = distance(from, runner);
+  const pace = moved / seconds / scale;
+  const stride = pace < 25 ? 0 : Math.min(1, pace / 170);
+  runner.stride += (stride - runner.stride) * Math.min(1, seconds * 12);
+  runner.phase += (moved / (92 * scale)) * Math.PI * 2;
+
+  if (stride > 0) {
+    if (Math.abs(runner.x - from.x) > moved / 4) runner.facing = runner.x > from.x ? 1 : -1;
+  } else if (seen !== null) {
+    if (Math.abs(seen.x - runner.x) > 10 * scale) runner.facing = seen.x > runner.x ? 1 : -1;
+  } else {
+    runner.glance -= seconds;
+    if (runner.glance < 0) {
+      runner.facing = runner.facing === 1 ? -1 : 1;
+      runner.glance = 3 + Math.random() * 7;
     }
-  });
+  }
 }
 
 export function stepCrowd(crowd: Runner[], world: World, seconds: number) {
   if (seconds === 0) return;
   const before = crowd.map(({ x, y }) => ({ x, y }));
   for (const runner of crowd) {
-    const target = targetOf(runner, world);
-    notice(runner, target, seconds);
-    if (runner.rested === null) run(runner, target, world, seconds);
-    else if (world.pointer === null) runner.facing = runner.looks;
-    else runner.facing = world.pointer.x > runner.x ? 1 : -1;
+    notice(runner, world.pointer, seconds);
+    run(runner, world, seconds);
   }
-  keepApart(crowd, seconds);
+  // Those who come in from outside do not push anyone yet.
+  keepApart(
+    crowd.filter((runner) => isOn(runner, stageOf(runner.scale, world))),
+    world,
+  );
   crowd.forEach((runner, index) => {
-    for (const box of world.obstacles) {
-      Object.assign(runner, moveOut(runner, grow(box, runner.scale), world));
-    }
     animate(runner, before[index] ?? runner, seconds);
   });
   sortByDepth(crowd);

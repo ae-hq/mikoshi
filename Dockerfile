@@ -11,7 +11,7 @@ RUN DOCS_COMMIT="${COMMIT:-$(cat .commit 2>/dev/null || echo unknown)}" \
 FROM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
 WORKDIR /src
 COPY . .
-COPY --from=docs /src/docs/dist internal/docs/site
+COPY --from=docs /src/apps/docs/dist internal/docs/site
 ARG COMMIT=""
 RUN commit="${COMMIT:-$(cat .commit 2>/dev/null || echo unknown)}" && \
   CGO_ENABLED=0 go build -trimpath \

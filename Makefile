@@ -59,7 +59,7 @@ fmt: ## Format everything
 .PHONY: check
 check: check-generated lint test build-go build-web build-docs security ## Run every check of the CI
 
-GENERATED := .env.example docs/src/content/docs/reference docs/src/content/docs/contributing/index.md internal/server/database/store
+GENERATED := .env.example docs/content/reference docs/content/contributing/index.md internal/server/database/store
 .PHONY: check-generated
 check-generated: generate ## Fail if a generated file is out of date
 	@status=$$(git status --porcelain -- $(GENERATED)); \
@@ -88,14 +88,14 @@ test: test-go test-web test-scripts ## Run every test
 test-go: postgres
 	go test -race ./...
 test-web:
-	pnpm --filter @mikoshi/ui --filter @mikoshi/web test
+	pnpm --filter @mikoshi/ui --filter @mikoshi/web --filter @mikoshi/docs test
 test-scripts:
 	node --test "scripts/*.test.mjs"
 
 .PHONY: build build-go build-web build-docs
 build: build-web build-docs ## Build the web app, Storybook, the docs, and the binary with the docs inside
 	find internal/docs/site -mindepth 1 ! -name .gitkeep -delete
-	cp -R docs/dist/. internal/docs/site/
+	cp -R apps/docs/dist/. internal/docs/site/
 	@$(MAKE) build-go
 build-go:
 	go build -trimpath -ldflags "$(LDFLAGS)" -o bin/mikoshi ./cmd/mikoshi
@@ -103,7 +103,7 @@ build-web:
 	pnpm --filter @mikoshi/ui --filter @mikoshi/web build
 build-docs:
 	pnpm --filter @mikoshi/docs build
-	node scripts/check-docs-build.mjs docs/dist /docs
+	node scripts/check-docs-build.mjs apps/docs/dist /docs
 
 .PHONY: security scan-secrets audit-go audit-web
 security: scan-secrets audit-go audit-web ## Look for secrets and vulnerable dependencies

@@ -1,19 +1,76 @@
 @import "tailwindcss";
-@import "./fonts.css";
 @import "./tokens.css";
+@import "./states.css";
 @source ".";
 
-/* Lines run from top to bottom, like the spine of a cassette. */
-@utility writing-vertical {
-  writing-mode: vertical-rl;
+/* What Radix closes stays on the page until its animation ends. */
+@custom-variant closed (&[data-state="closed"]);
+
+/* Icons keep the same line at any size. */
+@utility icon-line {
+  stroke-width: var(--icon-stroke);
+
+  & > * {
+    vector-effect: non-scaling-stroke;
+  }
 }
 
-/* Follows the system by default. data-theme on any element forces one mode. */
-@layer base {
-  :root {
-    color-scheme: light dark;
+/* A text written in Markdown, whose tags cannot have classes. */
+@utility prose {
+  @apply flex flex-col gap-5 text-pretty;
+
+  & h2 {
+    @apply pt-8 text-xl font-medium text-balance;
   }
 
+  & h3 {
+    @apply pt-4 text-lg font-medium text-balance;
+  }
+
+  & :is(ul, ol) {
+    @apply flex flex-col gap-2 pl-5;
+  }
+
+  & ul {
+    list-style: disc;
+  }
+
+  & ol {
+    list-style: decimal;
+  }
+
+  & li::marker {
+    color: var(--color-muted-foreground);
+  }
+
+  & strong {
+    @apply font-semibold;
+  }
+
+  & :is(p, li, th, td, h2, h3) > code {
+    @apply rounded-sm bg-tint px-1 font-mono text-sm;
+  }
+
+  & table {
+    @apply w-full text-left text-sm;
+  }
+
+  & :is(th, td) {
+    @apply border-b-line border-border py-3 pr-4 align-top;
+  }
+
+  & th {
+    @apply font-medium whitespace-nowrap text-muted-foreground;
+  }
+
+  & blockquote {
+    @apply rounded-xl bg-brand-soft p-5;
+  }
+}
+
+/* Light by default. data-theme on any element chooses the mode of what it holds. */
+@layer base {
+  :root,
   [data-theme="light"] {
     color-scheme: light;
   }

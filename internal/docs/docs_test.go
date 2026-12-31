@@ -20,7 +20,7 @@ func TestSite(t *testing.T) {
 		"index.html":       {Data: []byte("home")},
 		"404.html":         {Data: []byte("lost")},
 		"guide/index.html": {Data: []byte("guide")},
-		"_astro/a.123.css": {Data: []byte("body{}")},
+		"assets/a.123.css": {Data: []byte("body{}")},
 	})
 	tests := []struct {
 		path, body, cache string
@@ -28,9 +28,9 @@ func TestSite(t *testing.T) {
 	}{
 		{path: "/", status: http.StatusOK, body: "home", cache: "no-cache"},
 		{path: "/guide/", status: http.StatusOK, body: "guide", cache: "no-cache"},
-		{path: "/_astro/a.123.css", status: http.StatusOK, body: "body{}", cache: "public, max-age=31536000, immutable"},
+		{path: "/assets/a.123.css", status: http.StatusOK, body: "body{}", cache: "public, max-age=31536000, immutable"},
 		{path: "/nope/", status: http.StatusNotFound, body: "lost", cache: "no-cache"},
-		{path: "/_astro/", status: http.StatusNotFound, body: "lost", cache: "no-cache"},
+		{path: "/assets/", status: http.StatusNotFound, body: "lost", cache: "no-cache"},
 		{path: "/../docs.go", status: http.StatusNotFound, body: "lost", cache: "no-cache"},
 	}
 	for _, test := range tests {

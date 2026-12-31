@@ -8,7 +8,7 @@ export type DialogTitleProps = ComponentProps<typeof DialogPrimitive.Title>;
 export function DialogTitle({ className, ...props }: DialogTitleProps) {
   return (
     <DialogPrimitive.Title
-      className={cn("font-display text-xl font-extrabold text-balance", className)}
+      className={cn("text-lg font-semibold text-balance", className)}
       {...props}
     />
   );
