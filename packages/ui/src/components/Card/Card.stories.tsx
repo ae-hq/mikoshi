@@ -33,5 +33,3 @@ type Story = StoryObj<typeof meta>;
 
 export const Outline: Story = {};
 export const Flat: Story = { args: { variant: "flat" } };
-export const Brand: Story = { args: { variant: "brand" } };
-export const Large: Story = { args: { variant: "brand", size: "lg" } };

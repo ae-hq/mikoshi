@@ -7,93 +7,118 @@
 @theme static {
   --*: initial;
 
-  /* Brand: one flat green. Change these lines to rebrand every component. */
-  --color-brand: oklch(0.7414 0.16 113.3);
-  --color-brand-foreground: oklch(0.2 0.006 107);
-  --color-brand-text: light-dark(oklch(0.45 0.1 113), oklch(0.82 0.16 113));
+  /* Brand: one olive green. The deep one holds white text, the soft one is a quiet
+     fill, and the vivid one is only for drawings, never behind text. */
+  --color-brand: oklch(0.507 0.122 121.2);
+  --color-brand-foreground: oklch(1 0 0);
+  --color-brand-text: light-dark(oklch(0.507 0.122 121.2), oklch(0.778 0.146 116.3));
+  --color-brand-soft: light-dark(oklch(0.926 0.039 115.1), oklch(0.312 0.022 111.3));
+  --color-brand-vivid: oklch(0.778 0.146 116.3);
 
-  /* Surfaces: paper, from the back to the front */
-  --color-canvas: light-dark(oklch(0.982 0.0076 61.5), oklch(0.2 0.006 107));
-  --color-surface: light-dark(oklch(1 0 0), oklch(0.245 0.006 107));
-  --color-overlay: light-dark(oklch(0.982 0.0076 61.5 / 0.8), oklch(0.15 0.006 107 / 0.8));
+  /* Surfaces, from the back to the front */
+  --color-canvas: light-dark(oklch(1 0 0), oklch(0.209 0 0));
+  --color-surface: light-dark(oklch(1 0 0), oklch(0.249 0 0));
+  --color-overlay: light-dark(oklch(0 0 0 / 0.1), oklch(0 0 0 / 0.3));
+  --blur-overlay: 4px;
 
-  /* Ink: text, buttons and drawn lines */
-  --color-foreground: light-dark(oklch(0.2 0.006 107), oklch(0.965 0.008 61.5));
-  --color-inverse: light-dark(oklch(0.982 0.0076 61.5), oklch(0.2 0.006 107));
-  --color-muted-foreground: light-dark(oklch(0.48 0.008 80), oklch(0.74 0.008 80));
+  /* Ink: text, icons and the main button */
+  --color-foreground: light-dark(oklch(0.159 0 0), oklch(0.982 0 0));
+  --color-inverse: light-dark(oklch(1 0 0), oklch(0.159 0 0));
+  --color-muted-foreground: light-dark(oklch(0.478 0 0), oklch(0.75 0 0));
 
-  /* Tints laid over any surface, and quiet lines */
-  --color-tint: light-dark(oklch(0.2 0.006 107 / 0.055), oklch(1 0 0 / 0.08));
-  --color-tint-strong: light-dark(oklch(0.2 0.006 107 / 0.1), oklch(1 0 0 / 0.14));
-  --color-border: light-dark(oklch(0.2 0.006 107 / 0.14), oklch(1 0 0 / 0.16));
+  /* A tint laid over any surface, and quiet lines */
+  --color-tint: light-dark(oklch(0.159 0 0 / 0.05), oklch(1 0 0 / 0.08));
+  --color-border: light-dark(oklch(0.159 0 0 / 0.1), oklch(1 0 0 / 0.12));
+  --color-border-strong: light-dark(oklch(0.159 0 0 / 0.18), oklch(1 0 0 / 0.25));
 
   /* Meaning */
   --color-success: light-dark(oklch(0.62 0.15 150), oklch(0.74 0.15 150));
   --color-success-text: light-dark(oklch(0.45 0.1 150), oklch(0.84 0.12 150));
-  --color-danger: light-dark(oklch(0.55 0.2 27), oklch(0.7 0.17 27));
+  --color-pending: light-dark(oklch(0.75 0.15 65), oklch(0.8 0.14 70));
+  --color-pending-text: light-dark(oklch(0.46 0.1 65), oklch(0.86 0.1 75));
+  --color-danger: light-dark(oklch(0.5 0.19 27), oklch(0.7 0.17 27));
   --color-danger-text: light-dark(oklch(0.5 0.18 27), oklch(0.82 0.1 27));
   --color-danger-foreground: light-dark(oklch(0.99 0 0), oklch(0.18 0.02 27));
 
+  /* States: how strong each one is. states.css says what each one does. */
+  --state-hover: 10%;
+  --state-pressed-shift: 1px;
+  --state-focus-ring: 3px;
+  --color-ring: light-dark(oklch(0.159 0 0 / 0.5), oklch(1 0 0 / 0.5));
+  --color-disabled: light-dark(oklch(0.159 0 0 / 0.65), oklch(1 0 0 / 0.6));
+
+  /* Lines */
+  --border-width-line: 1px;
+  --icon-stroke: 1.75px;
+
+  /* Layers, from the back to the front. Only what floats has a shadow. */
+  --z-index-decoration: 10;
+  --z-index-dialog: 20;
+  --shadow-overlay: 0 16px 40px -12px oklch(0 0 0 / 0.25), 0 4px 12px -4px oklch(0 0 0 / 0.1);
+
   /* The characters are drawings: the same ink on white in both modes */
   --color-figure: oklch(1 0 0);
-  --color-figure-line: oklch(0.17 0.004 107);
+  --color-figure-line: oklch(0.17 0 0);
 
   /* Spacing: p-4 is four times this value */
   --spacing: 0.25rem;
 
-  /* Typography: heavy titles, plain text */
-  --font-display: "Parkinsans Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "Special Gothic Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+  /* Typography: the fonts of the system, few sizes, medium weights */
+  --font-sans:
+    ui-sans-serif, -apple-system, system-ui, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+  --font-mono:
+    ui-monospace, "SFMono-Regular", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
   --text-xs: 0.75rem;
   --text-xs--line-height: 1rem;
   --text-sm: 0.875rem;
   --text-sm--line-height: 1.25rem;
   --text-base: 1rem;
   --text-base--line-height: 1.5rem;
-  --text-lg: 1.25rem;
-  --text-lg--line-height: 1.75rem;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.625rem;
   --text-xl: 1.5rem;
-  --text-xl--line-height: 1.1;
-  --text-xl--letter-spacing: -0.03em;
-  --text-display: clamp(2.5rem, 1.25rem + 4.4vw, 5rem);
-  --text-display--line-height: 0.98;
-  --text-display--letter-spacing: -0.045em;
-  --text-scatter: clamp(1rem, 0.7rem + 0.9vw, 1.5rem);
-  --text-scatter--line-height: 1;
-  /* A word of seven letters fills the height of the screen, or its width on a phone */
-  --text-spine: clamp(4rem, 26dvh, 18rem);
-  --text-spine-wide: 25.5vw;
-  --text-spine-wide--line-height: 0.8;
-  --text-spine-wide--letter-spacing: -0.05em;
-  --text-spine--line-height: 0.74;
-  --text-spine--letter-spacing: -0.03em;
+  --text-xl--line-height: 1.75rem;
+  --text-xl--letter-spacing: -0.015em;
+  --text-title: clamp(1.75rem, 1.25rem + 1.5vw, 2.5rem);
+  --text-title--line-height: 1.15;
+  --text-title--letter-spacing: -0.025em;
+  --text-display: clamp(2.25rem, 1.5rem + 3vw, 3.75rem);
+  --text-display--line-height: 1.05;
+  --text-display--letter-spacing: -0.035em;
   --font-weight-normal: 400;
   --font-weight-medium: 500;
   --font-weight-semibold: 600;
-  --font-weight-extrabold: 800;
 
-  /* Radius: controls 12 px, cards 24 px, panels 40 px */
-  --radius-sm: 0.5rem;
-  --radius-md: 0.75rem;
-  --radius-xl: 1.5rem;
-  --radius-2xl: 2.5rem;
+  /* Radius: code 6 px, fields and rows 10 px, cards 16 px, buttons and badges full */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.625rem;
+  --radius-xl: 1rem;
   --radius-full: 9999px;
 
   /* Layout */
-  --spacing-scatter: round(down, 32dvh, 1lh);
   --container-sm: 26rem;
   --container-lg: 34rem;
   --container-2xl: 42rem;
   --container-5xl: 64rem;
+  --container-7xl: 80rem;
   --breakpoint-sm: 40rem;
   --breakpoint-lg: 64rem;
+  --breakpoint-xl: 80rem;
 
   /* Motion */
   --default-transition-duration: 150ms;
-  --default-transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --animate-fade-in: fade-in 150ms ease-out;
-  --animate-pop-in: pop-in 260ms cubic-bezier(0.2, 0.9, 0.3, 1);
+  --default-transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  --animate-spin: spin 800ms linear infinite;
+  --animate-fade-in: fade-in 100ms ease;
+  --animate-fade-out: fade-out 100ms ease forwards;
+  --animate-pop-in: pop-in 100ms ease;
+  --animate-pop-out: pop-out 100ms ease forwards;
+
+  @keyframes spin {
+    to {
+      rotate: 1turn;
+    }
+  }
 
   @keyframes fade-in {
     from {
@@ -101,10 +126,23 @@
     }
   }
 
+  @keyframes fade-out {
+    to {
+      opacity: 0;
+    }
+  }
+
   @keyframes pop-in {
     from {
       opacity: 0;
-      translate: 0 1rem;
+      scale: 0.95;
+    }
+  }
+
+  @keyframes pop-out {
+    to {
+      opacity: 0;
+      scale: 0.95;
     }
   }
 }

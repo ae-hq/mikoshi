@@ -2,8 +2,8 @@ import { type ComponentProps, useEffect, useRef } from "react";
 
 import {
   type Box,
-  createCrowd,
-  placeHomes,
+  countFor,
+  fitCrowd,
   type Position,
   type Runner,
   settle,
@@ -61,10 +61,9 @@ function followPointer(onMove: (position: Position | null) => void): () => void 
 }
 
 /**
- * Agents that run after the pointer, over the content. They go around an element
- * with data-obstacle, so that text stays readable, and run across an element
- * with data-quiet without staying there. An obstacle must leave some room on its
- * sides.
+ * Agents that live below the text and lean toward the pointer. Each one stays near
+ * its home and keeps some room around it. They go around an element with
+ * data-obstacle, so that text stays readable.
  */
 export function AgentCrowd({ className, children, ...props }: AgentCrowdProps) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -88,14 +87,11 @@ export function AgentCrowd({ className, children, ...props }: AgentCrowdProps) {
         width,
         height,
         obstacles: readBoxes(root, "[data-obstacle]", origin),
-        quiet: readBoxes(root, "[data-quiet]", origin),
         pointer: pointer && { x: pointer.x - origin.left, y: pointer.y - origin.top },
       };
       const scale = width < NARROW ? 0.72 : 1.08;
-      if (crowd.length === 0) {
-        crowd = createCrowd(Math.round(Math.max(9, Math.min(28, width / 54))), scale, world);
-      } else if (size.width !== width || size.height !== height) {
-        placeHomes(crowd, scale, world);
+      if (size.width !== width || size.height !== height) {
+        crowd = fitCrowd(crowd, countFor(scale, world), scale, world);
       }
       size = { width, height };
 
@@ -116,7 +112,7 @@ export function AgentCrowd({ className, children, ...props }: AgentCrowdProps) {
       <canvas
         ref={canvasRef}
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-10 size-full fill-figure text-figure-line"
+        className="pointer-events-none absolute inset-0 z-decoration size-full fill-figure text-figure-line accent-brand-vivid"
       />
     </div>
   );

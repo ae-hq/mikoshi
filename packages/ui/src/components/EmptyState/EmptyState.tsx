@@ -3,11 +3,11 @@ import type { ReactNode } from "react";
 
 import { cn } from "../../lib/cn";
 
-const titleVariants = cva("font-display font-extrabold text-balance", {
+const titleVariants = cva("text-balance", {
   variants: {
     size: {
-      md: "text-xl",
-      lg: "text-display",
+      md: "text-lg font-semibold",
+      lg: "text-display font-medium",
     },
   },
   defaultVariants: { size: "md" },
@@ -37,7 +37,7 @@ export function EmptyState({
       {media !== undefined && <div className="pb-3">{media}</div>}
       <Heading className={cn(titleVariants({ size }))}>{title}</Heading>
       {description !== undefined && (
-        <p className="max-w-sm text-base text-balance">{description}</p>
+        <p className="max-w-sm text-sm text-balance text-muted-foreground">{description}</p>
       )}
       {action !== undefined && (
         <div className="flex flex-wrap justify-center gap-2 pt-4">{action}</div>

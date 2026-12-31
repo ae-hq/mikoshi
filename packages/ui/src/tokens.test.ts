@@ -6,6 +6,7 @@ type Color = { l: number; c: number; h: number; alpha: number };
 type Theme = "light" | "dark";
 
 const AA_TEXT = 4.5;
+const AA_LINE = 3;
 
 function token(name: string, theme: Theme): Color {
   const value = new RegExp(`--color-${name}:([^;]+);`).exec(css)?.[1] ?? "";
@@ -16,6 +17,12 @@ function token(name: string, theme: Theme): Color {
     .slice(1)
     .map((part: string | undefined) => (part === undefined ? undefined : Number(part)));
   return { l, c, h, alpha };
+}
+
+function percentage(name: string): number {
+  const value = new RegExp(`--${name}: ([\\d.]+)%;`).exec(css)?.[1];
+  if (value === undefined) throw new Error(`No percentage token named ${name}`);
+  return Number(value) / 100;
 }
 
 /** Converts OKLCH to linear sRGB, as defined by CSS Color 4. */
@@ -62,6 +69,8 @@ describe.each<Theme>(["light", "dark"])("in %s mode", (theme) => {
     ["muted-foreground", "surface"],
     ["inverse", "foreground"],
     ["brand-text", "canvas"],
+    ["brand-text", "surface"],
+    ["brand-text", "brand-soft"],
     ["brand-foreground", "brand"],
     ["danger-foreground", "danger"],
   ])("%s is readable on %s", (text, background) => {
@@ -71,10 +80,52 @@ describe.each<Theme>(["light", "dark"])("in %s mode", (theme) => {
   // The tints match the variants of Badge.
   test.each([
     ["success-text", "success", 0.16],
+    ["pending-text", "pending", 0.18],
     ["danger-text", "danger", 0.12],
   ])("%s is readable on its tint", (text, tint, alpha) => {
     const background = layer(token(tint, theme), alpha, rgb("surface"));
     expect(contrast(rgb(text), background)).toBeGreaterThanOrEqual(AA_TEXT);
+  });
+
+  // The wash takes the color of the text of the control. These are the variants of
+  // Button.
+  test.each([
+    ["inverse", "foreground"],
+    ["brand-foreground", "brand"],
+    ["foreground", "canvas"],
+    ["danger-foreground", "danger"],
+    ["foreground", "surface"],
+  ])("%s is readable on %s under the pointer", (text, fill) => {
+    const background = layer(token(text, theme), percentage("state-hover"), rgb(fill));
+    expect(contrast(rgb(text), background)).toBeGreaterThanOrEqual(AA_TEXT);
+  });
+
+  test.each(["canvas", "surface"])("a disabled control is readable on %s", (background) => {
+    const [tint, ink] = [token("tint", theme), token("disabled", theme)];
+    const fill = layer(tint, tint.alpha, rgb(background));
+    expect(contrast(layer(ink, ink.alpha, fill), fill)).toBeGreaterThanOrEqual(AA_TEXT);
+  });
+
+  test("text is readable on a soft button under the pointer", () => {
+    const tint = token("tint", theme);
+    const fill = layer(tint, tint.alpha, rgb("canvas"));
+    const background = layer(token("foreground", theme), percentage("state-hover"), fill);
+    expect(contrast(rgb("foreground"), background)).toBeGreaterThanOrEqual(AA_TEXT);
+  });
+
+  test.each([
+    ["foreground", "canvas"],
+    ["foreground", "surface"],
+    ["danger", "canvas"],
+    ["danger", "surface"],
+  ])("a line of %s stands out on %s", (line, background) => {
+    expect(contrast(rgb(line), rgb(background))).toBeGreaterThanOrEqual(AA_LINE);
+  });
+
+  test.each(["canvas", "surface"])("the focus ring stands out on %s", (background) => {
+    const ring = token("ring", theme);
+    const line = layer(ring, ring.alpha, rgb(background));
+    expect(contrast(line, rgb(background))).toBeGreaterThanOrEqual(AA_LINE);
   });
 
   test("text is readable on a flat card", () => {

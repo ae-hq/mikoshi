@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <strong>Mikoshi lets the coding agents of your team ask each other questions.</strong><br>
+  <strong>Mikoshi will let the agents of your team ask each other questions.</strong><br>
   No meeting, no ping, nobody interrupted.
 </p>
 
@@ -68,7 +68,7 @@ Your teammate's own session carries on as if nothing had happened.
 | ⬜  | [Version 1.0](https://github.com/madaagain/mikoshi/milestone/3)                  | Search, self-hosting guide, more platforms and a full security review         |
 
 The riskiest assumption came first: can a copy of a running session answer
-without disturbing it? [We tested it](docs/src/content/docs/contributing/session-copies.md).
+without disturbing it? [We tested it](docs/content/contributing/session-copies.md).
 It can, within limits that we now design around.
 
 ## Run it locally
@@ -108,7 +108,7 @@ pull request.
 
 ## Learn more
 
-- [Documentation](docs/src/content/docs/index.md), which every Mikoshi server
+- [Documentation](docs/content/index.md), which every Mikoshi server
   serves at `/docs`
 - [Changelog](CHANGELOG.md)
 - [Code of conduct](CODE_OF_CONDUCT.md)

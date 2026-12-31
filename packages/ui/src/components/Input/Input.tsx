@@ -3,13 +3,14 @@ import type { ComponentProps } from "react";
 
 import { cn } from "../../lib/cn";
 
+// Phones zoom on a field whose text is smaller than text-base.
 const inputVariants = cva(
-  "w-full min-w-0 rounded-md border-2 border-foreground bg-surface text-foreground transition placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground disabled:pointer-events-none disabled:opacity-45 aria-invalid:border-danger aria-invalid:focus-visible:outline-danger",
+  "w-full min-w-0 interactive rounded-md border-line border-border-strong bg-surface text-foreground placeholder:text-muted-foreground",
   {
     variants: {
       inputSize: {
-        sm: "h-9 px-3 text-sm",
-        md: "h-11 px-4 text-base",
+        sm: "h-8 px-2.5 text-base sm:text-sm",
+        md: "h-9 px-3 text-base sm:text-sm",
       },
     },
     defaultVariants: { inputSize: "md" },

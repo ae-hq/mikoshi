@@ -1,0 +1,21 @@
+{
+  "name": "@mikoshi/site",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./vite": "./src/themePlugin.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "@mikoshi/ui": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "react": "^19.3.1",
+    "vite": "^8.4.6"
+  }
+}

@@ -15,5 +15,6 @@ export const Neutral: Story = {};
 export const Brand: Story = { args: { variant: "brand" } };
 export const Outline: Story = { args: { variant: "outline" } };
 export const Success: Story = { args: { variant: "success", dot: true } };
+export const Pending: Story = { args: { variant: "pending", dot: true } };
 export const Danger: Story = { args: { variant: "danger", dot: true } };
 export const Mono: Story = { args: { mono: true } };

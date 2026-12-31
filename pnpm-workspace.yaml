@@ -1,16 +1,7 @@
 packages:
   - apps/*
   - packages/*
-  - docs
 
-# Install scripts are blocked by default. esbuild and sharp work without theirs.
+# Install scripts are blocked by default. esbuild works without its own.
 allowBuilds:
   esbuild: false
-  sharp: false
-
-# Patched versions of packages that svgo (used by the docs site) still pins to
-# vulnerable ones. Remove each line once svgo has caught up.
-overrides:
-  svgo>css-select: ^7.0.0
-  svgo>css-what: ^8.1.0
-  css-select>domutils: ^4.1.2

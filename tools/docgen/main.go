@@ -21,8 +21,8 @@ import (
 )
 
 const (
-	referenceDir     = "docs/src/content/docs/reference"
-	contributingPage = "docs/src/content/docs/contributing/index.md"
+	referenceDir     = "docs/content/reference"
+	contributingPage = "docs/content/contributing/index.md"
 	repository       = "https://github.com/madaagain/mikoshi"
 	filePerm         = 0o600
 )

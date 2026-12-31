@@ -1,0 +1,16 @@
+@import "@mikoshi/ui/styles.css";
+@source ".";
+@source "../../../packages/site/src";
+
+@layer base {
+  html {
+    /* A title reached by its anchor stays below the top bar. */
+    scroll-padding-top: calc(var(--spacing) * 24);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+}

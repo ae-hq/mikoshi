@@ -6,5 +6,10 @@ import { cn } from "../../lib/cn";
 export type DialogDescriptionProps = ComponentProps<typeof DialogPrimitive.Description>;
 
 export function DialogDescription({ className, ...props }: DialogDescriptionProps) {
-  return <DialogPrimitive.Description className={cn("text-base", className)} {...props} />;
+  return (
+    <DialogPrimitive.Description
+      className={cn("text-sm text-muted-foreground", className)}
+      {...props}
+    />
+  );
 }

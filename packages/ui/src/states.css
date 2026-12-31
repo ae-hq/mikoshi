@@ -1,0 +1,142 @@
+/*
+ * The states of everything a person can click or type in, defined once.
+ *
+ * Give the class `interactive` to a control and it gets all of them. A control
+ * only chooses its shape and its resting colors. It never styles a state itself,
+ * and `make check` refuses one that tries.
+ *
+ *   hover      a light wash of the color of its own text
+ *   pressed    the same wash, and one pixel down, unless it opens a menu or a dialog
+ *   focus      a soft ink ring that grows around it
+ *   open       the wash stays while its menu or its dialog is open
+ *   current    a gray fill and bolder words, for the page people are on
+ *   selected   a gray fill and an ink line, for a choice people made
+ *   invalid    a red line
+ *   disabled   gray on gray, and no line
+ *   loading    keeps its color, ignores the pointer
+ *
+ * When several apply, the last one below wins. So every rule keeps the same
+ * specificity, and exceptions go in :where().
+ */
+@property --wash {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 0%;
+}
+
+@utility interactive {
+  --wash: 0%;
+
+  cursor: pointer;
+  background-image: linear-gradient(
+    color-mix(in srgb, currentcolor var(--wash), transparent),
+    color-mix(in srgb, currentcolor var(--wash), transparent)
+  );
+  background-origin: border-box;
+  outline: 0 solid transparent;
+
+  /* Browsers move the ring of a link away from it. */
+  outline-offset: 0;
+  transition-property: --wash, color, background-color, border-color, outline-color;
+  transition-duration: var(--default-transition-duration);
+  transition-timing-function: var(--default-transition-timing-function);
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition-property:
+      --wash, color, background-color, border-color, outline-color, outline-width, translate;
+  }
+
+  &:is(input, textarea) {
+    cursor: text;
+  }
+
+  &:focus-visible {
+    border-color: var(--color-ring);
+    outline: var(--state-focus-ring) solid var(--color-ring);
+  }
+
+  @media (hover: hover) {
+    &:hover:where(:not(input, textarea)) {
+      --wash: var(--state-hover);
+    }
+
+    &:hover:where(input, textarea) {
+      border-color: var(--color-muted-foreground);
+    }
+  }
+
+  &[aria-expanded="true"] {
+    --wash: var(--state-hover);
+  }
+
+  &:active:where(:not(input, textarea)) {
+    --wash: var(--state-hover);
+
+    @media (prefers-reduced-motion: no-preference) {
+      &:where(:not([aria-haspopup])) {
+        translate: 0 var(--state-pressed-shift);
+      }
+    }
+  }
+
+  &[aria-current]:where(:not([aria-current="false"])) {
+    background-color: var(--color-tint);
+    color: var(--color-foreground);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  &:is([aria-pressed="true"], [aria-selected="true"], [aria-checked="true"]) {
+    border-color: var(--color-foreground);
+    background-color: var(--color-tint);
+    color: var(--color-foreground);
+  }
+
+  /* High contrast modes replace colors, so use theirs. */
+  @media (forced-colors: active) {
+    &:is(
+      [aria-pressed="true"],
+      [aria-selected="true"],
+      [aria-checked="true"],
+      [aria-current]:where(:not([aria-current="false"]))
+    ) {
+      forced-color-adjust: none;
+      background-color: Highlight;
+      color: HighlightText;
+    }
+  }
+
+  &[aria-invalid="true"] {
+    border-color: var(--color-danger);
+
+    &:where(:focus-visible) {
+      outline-color: color-mix(in srgb, var(--color-danger) 50%, transparent);
+    }
+
+    @media (forced-colors: active) {
+      border-width: calc(3 * var(--border-width-line));
+    }
+  }
+
+  &:is(:disabled, [aria-disabled="true"], [data-disabled]):where(:not([aria-busy="true"])) {
+    --wash: 0%;
+
+    translate: none;
+    cursor: not-allowed;
+    border-color: transparent;
+    background-color: var(--color-tint);
+    color: var(--color-disabled);
+
+    @media (forced-colors: active) {
+      forced-color-adjust: auto;
+      border-color: GrayText;
+      color: GrayText;
+    }
+  }
+
+  &[aria-busy="true"] {
+    --wash: 0%;
+
+    translate: none;
+    cursor: progress;
+  }
+}

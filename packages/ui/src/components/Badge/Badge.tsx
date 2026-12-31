@@ -4,14 +4,15 @@ import type { ComponentProps } from "react";
 import { cn } from "../../lib/cn";
 
 const badgeVariants = cva(
-  "inline-flex h-6 w-fit items-center gap-1.5 rounded-sm px-2 text-xs font-semibold whitespace-nowrap",
+  "inline-flex h-6 w-fit items-center gap-1.5 rounded-full px-2 text-xs font-medium whitespace-nowrap",
   {
     variants: {
       variant: {
         neutral: "bg-tint text-foreground",
-        brand: "bg-brand text-brand-foreground",
-        outline: "border border-foreground text-foreground",
+        brand: "bg-brand-soft text-brand-text",
+        outline: "border-line border-border-strong text-foreground",
         success: "bg-success/16 text-success-text",
+        pending: "bg-pending/18 text-pending-text",
         danger: "bg-danger/12 text-danger-text",
       },
       dot: {

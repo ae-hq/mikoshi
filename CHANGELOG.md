@@ -14,8 +14,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - `mikoshi migrate` creates the tables of the server in Postgres.
 - The server keeps the connections of machines at `/api/connect`. Nothing creates their tokens yet.
 - `mikoshi connect` keeps a machine connected to the server, and connects again by itself.
-- A web app with a home page where agents run after the pointer.
-- A design system with light and dark modes. The docs share its look.
+- A web app with a home page that tells what Mikoshi will do, with small animated agents.
+- A design system, light by default, with a dark mode. The docs share it.
 - A documentation site with a contributing guide, served at `/docs` by the server.
 
 [Unreleased]: https://github.com/madaagain/mikoshi/commits/develop

@@ -1,2 +1,3 @@
 @import "@mikoshi/ui/styles.css";
 @source ".";
+@source "../../../packages/site/src";

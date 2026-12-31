@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import {
   AgentFigure,
+  AgentRelay,
   Badge,
   Button,
   Card,
@@ -10,10 +11,13 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
+  CopyBlock,
   EmptyState,
   ErrorState,
   Input,
   LoadingState,
+  Prose,
+  TextLink,
 } from "./index";
 
 const meta = { parameters: { layout: "fullscreen" } } satisfies Meta;
@@ -24,27 +28,32 @@ export default meta;
 export const Overview: StoryObj = {
   render: () => (
     <div className="mx-auto grid max-w-5xl gap-4 p-4 lg:grid-cols-2">
-      <Card variant="brand" size="lg" className="items-center lg:col-span-2">
+      <div className="lg:col-span-2">
         <EmptyState
           size="lg"
           media={
             <div className="flex">
-              <AgentFigure agent="claude" size="lg" />
-              <AgentFigure agent="codex" size="lg" />
-              <AgentFigure agent="gemini" size="lg" />
+              <AgentFigure agent="claude" />
+              <AgentFigure agent="codex" />
+              <AgentFigure agent="gemini" />
             </div>
           }
-          title="Flat color, heavy titles"
-          description="Paper, ink and one green."
+          title="Quiet, with characters"
+          description="Black, white and gray. Green for the one thing that matters."
           action={
             <>
-              <Button size="lg">Primary</Button>
+              <Button size="lg" variant="brand">
+                Main action
+              </Button>
               <Button size="lg" variant="secondary">
-                Secondary
+                Other action
               </Button>
             </>
           }
         />
+      </div>
+      <Card className="lg:col-span-2">
+        <AgentRelay mode="carried" />
       </Card>
       <Card>
         <CardHeader>
@@ -60,18 +69,27 @@ export const Overview: StoryObj = {
           <Badge mono>feat/retry-queue</Badge>
           <Badge variant="brand">Brand</Badge>
           <Badge variant="outline">Outline</Badge>
+          <Badge variant="pending" dot>
+            Pending
+          </Badge>
           <Badge variant="danger" dot>
             Failed
           </Badge>
         </CardContent>
         <CardFooter className="flex-wrap">
           <Button>Primary</Button>
-          <Button variant="brand">Brand</Button>
+          <Button variant="secondary">Secondary</Button>
           <Button variant="soft">Soft</Button>
           <Button variant="ghost">Ghost</Button>
         </CardFooter>
       </Card>
       <Card variant="flat" className="justify-center">
+        <CopyBlock
+          text="make install"
+          copyLabel="Copy"
+          copiedLabel="Copied"
+          failedLabel="Could not copy"
+        />
         <Input aria-label="Name" placeholder="Ada Lovelace" />
         <Input aria-label="Email" aria-invalid defaultValue="ada@" />
         <div className="flex flex-wrap gap-2">
@@ -91,6 +109,15 @@ export const Overview: StoryObj = {
           description="Check your connection."
           action={<Button>Try again</Button>}
         />
+      </Card>
+      <Card className="lg:col-span-2">
+        <Prose>
+          <p>
+            A longer text, with <TextLink href="#overview">a link</TextLink> and some{" "}
+            <code>code</code>.
+          </p>
+          <blockquote>A note that nobody should miss.</blockquote>
+        </Prose>
       </Card>
     </div>
   ),
