@@ -63,7 +63,7 @@ func TestServeStopsWhenTheContextIsCanceled(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
-	go func() { done <- Serve(ctx, listener, nil) }()
+	go func() { done <- Serve(ctx, listener, &fakeDatabase{}, time.Hour) }()
 
 	cancel()
 	select {

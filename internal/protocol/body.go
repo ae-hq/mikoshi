@@ -118,8 +118,8 @@ func (e Error) Error() string {
 // Code names a reason to refuse a message.
 type Code string
 
-// Every reason to refuse a message. Decode finds all of them, except the last two,
-// which need the database.
+// Every reason to refuse a message. Decode finds the first ones, and the others,
+// from CodeUnknownTeam, need the database.
 const (
 	CodeInvalid            Code = "invalid_message"
 	CodeTooLarge           Code = "too_large"
@@ -128,6 +128,9 @@ const (
 	CodeUnsupportedVersion Code = "unsupported_version"
 	CodeUnknownTeam        Code = "unknown_team"
 	CodeUnavailableThread  Code = "unavailable_thread"
+	CodeUnknownTeammate    Code = "unknown_teammate"
+	CodeUnknownQuestion    Code = "unknown_question"
+	CodeRefusedState       Code = "refused_state"
 )
 
 // CodeDescription explains a code in the docs.
@@ -145,7 +148,10 @@ func Codes() []CodeDescription {
 		{CodeUnsupportedPart, "A part is not a text, the only supported kind."},
 		{CodeUnsupportedVersion, "The two sides do not use the same version of the protocol."},
 		{CodeUnknownTeam, "The sender is in no team with this ID. The error does not say whether the team exists."},
-		{CodeUnavailableThread, "The ID of the thread cannot be used in this team."},
+		{CodeUnavailableThread, "The ID of the thread cannot be used in this team, or between these two people."},
+		{CodeUnknownTeammate, "Nobody else in the team has this name."},
+		{CodeUnknownQuestion, "The sender takes part in no question with this ID. The error does not say whether the question exists."},
+		{CodeRefusedState, "The question cannot enter this state now, or not from this sender."},
 	}
 }
 

@@ -111,9 +111,10 @@ type fixture struct {
 	store      *store.Queries
 	team       store.Team
 	alice, bob store.User
-	machine    store.Machine
-	thread     store.Thread
-	question   uuid.UUID
+	// asking belongs to alice, and machine to bob.
+	asking, machine store.Machine
+	thread          store.Thread
+	question        uuid.UUID
 }
 
 func newFixture(t *testing.T) fixture {
@@ -143,17 +144,24 @@ func newFixture(t *testing.T) fixture {
 	check()
 	err = f.store.AddTeamMember(ctx, store.AddTeamMemberParams{TeamID: f.team.ID, UserID: f.bob.ID, Role: "member"})
 	check()
+	f.asking, err = f.store.CreateMachine(ctx, store.CreateMachineParams{
+		UserID: f.alice.ID, Name: "laptop", TokenHash: hash("alice"),
+	})
+	check()
 	f.machine, err = f.store.CreateMachine(ctx, store.CreateMachineParams{
 		UserID: f.bob.ID, Name: "laptop", TokenHash: hash("bob"),
 	})
 	check()
-	f.thread, err = f.store.CreateThread(ctx, store.CreateThreadParams{
-		ID: uuid.NewV7(), TeamID: f.team.ID, AskerID: f.alice.ID, AnswererID: f.bob.ID,
+	thread := uuid.NewV7()
+	err = f.store.CreateThread(ctx, store.CreateThreadParams{
+		ID: thread, TeamID: f.team.ID, AskerID: f.alice.ID, AnswererID: f.bob.ID,
 	})
+	check()
+	f.thread, err = f.store.FindThread(ctx, thread)
 	check()
 	f.ask(t, f.question, "Why does it stop after 7 retries?")
 	_, err = f.store.CreateMessage(ctx, store.CreateMessageParams{
-		ID: uuid.NewV7(), QuestionID: f.question, SenderID: &f.bob.ID, State: "completed", Parts: parts("The bank blocks the card."),
+		ID: uuid.NewV7(), QuestionID: f.question, SenderID: &f.bob.ID, RecipientID: f.alice.ID, State: "completed", Parts: parts("The bank blocks the card."),
 	})
 	check()
 	if !f.change(t, f.question, protocol.StateCompleted) {
@@ -162,14 +170,20 @@ func newFixture(t *testing.T) fixture {
 	return f
 }
 
+func (f fixture) newQuestion(id uuid.UUID) store.CreateQuestionParams {
+	return store.CreateQuestionParams{
+		ID: id, ThreadID: f.thread.ID, AskerID: f.alice.ID, AnswererID: f.bob.ID, AskerMachineID: f.asking.ID,
+	}
+}
+
 // ask stores a question of alice.
 func (f fixture) ask(t *testing.T, id uuid.UUID, text string) {
 	t.Helper()
-	if stored, err := f.store.CreateQuestion(t.Context(), store.CreateQuestionParams{ID: id, ThreadID: f.thread.ID}); err != nil || stored != 1 {
+	if stored, err := f.store.CreateQuestion(t.Context(), f.newQuestion(id)); err != nil || stored != 1 {
 		t.Fatalf("CreateQuestion() = %d, %v, want 1", stored, err)
 	}
 	if stored, err := f.store.CreateMessage(t.Context(), store.CreateMessageParams{
-		ID: id, QuestionID: id, SenderID: &f.alice.ID, State: "submitted", Parts: parts(text),
+		ID: id, QuestionID: id, SenderID: &f.alice.ID, RecipientID: f.bob.ID, State: "submitted", Parts: parts(text),
 	}); err != nil || stored != 1 {
 		t.Fatalf("CreateMessage() = %d, %v, want 1", stored, err)
 	}
@@ -232,10 +246,11 @@ func TestConstraintsProtectTheData(t *testing.T) {
 		t.Fatal(err)
 	}
 	const (
-		addMember  = "insert into team_members (team_id, user_id, role) values ($1, $2, $3)"
-		addMachine = "insert into machines (user_id, name, token_hash) values ($1, $2, $3)"
-		addThread  = "insert into threads (id, team_id, asker_id, answerer_id) values ($1, $2, $3, $4)"
-		addMessage = "insert into messages (id, question_id, sender_id, state, parts) values ($1, $2, $3, $4, $5)"
+		addMember   = "insert into team_members (team_id, user_id, role) values ($1, $2, $3)"
+		addMachine  = "insert into machines (user_id, name, token_hash) values ($1, $2, $3)"
+		addThread   = "insert into threads (id, team_id, asker_id, answerer_id) values ($1, $2, $3, $4)"
+		addMessage  = "insert into messages (id, question_id, sender_id, state, parts, recipient_id) select $1, $2, $3, $4, $5, id from users where username = 'alice'"
+		addQuestion = "insert into questions (id, thread_id, asker_id, answerer_id, asker_machine_id) values ($1, $2, $3, $4, $5)"
 	)
 	id := uuid.NewV7()
 
@@ -261,8 +276,11 @@ func TestConstraintsProtectTheData(t *testing.T) {
 		"thread without a team":          {notNull, addThread, []any{id, nil, f.alice.ID, f.bob.ID}},
 		"thread that asks nobody":        {notNull, addThread, []any{id, f.team.ID, f.alice.ID, nil}},
 		"thread asked by nobody":         {notNull, addThread, []any{id, f.team.ID, nil, f.bob.ID}},
-		"question without a thread":      {notNull, "insert into questions (id) values ($1)", []any{id}},
-		"question in an unknown thread":  {foreignKey, "insert into questions (id, thread_id) values ($1, $1)", []any{id}},
+		"question without a thread":      {notNull, addQuestion, []any{id, nil, f.alice.ID, f.bob.ID, f.asking.ID}},
+		"question in an unknown thread":  {foreignKey, addQuestion, []any{id, id, f.alice.ID, f.bob.ID, f.asking.ID}},
+		"question to oneself":            {check, addQuestion, []any{id, f.thread.ID, f.bob.ID, f.bob.ID, f.machine.ID}},
+		"question without a machine":     {notNull, addQuestion, []any{id, f.thread.ID, f.alice.ID, f.bob.ID, nil}},
+		"message for nobody":             {notNull, "update messages set recipient_id = null", nil},
 		"unknown state of a question":    {check, "update questions set state = 'dancing'", nil},
 		"question without a state":       {notNull, "update questions set state = null", nil},
 		"message without a question":     {notNull, addMessage, []any{id, nil, f.alice.ID, "submitted", "[1]"}},
@@ -311,12 +329,12 @@ func TestFindActiveMachine(t *testing.T) {
 
 func TestAMessageThatArrivesTwiceIsStoredOnce(t *testing.T) {
 	f := newFixture(t)
-	stored, err := f.store.CreateQuestion(t.Context(), store.CreateQuestionParams{ID: f.question, ThreadID: f.thread.ID})
+	stored, err := f.store.CreateQuestion(t.Context(), f.newQuestion(f.question))
 	if err != nil || stored != 0 {
 		t.Errorf("CreateQuestion() = %d, %v, want nothing stored", stored, err)
 	}
 	stored, err = f.store.CreateMessage(t.Context(), store.CreateMessageParams{
-		ID: f.question, QuestionID: f.question, SenderID: &f.alice.ID, State: "submitted", Parts: parts("Something else"),
+		ID: f.question, QuestionID: f.question, SenderID: &f.alice.ID, RecipientID: f.bob.ID, State: "submitted", Parts: parts("Something else"),
 	})
 	if err != nil || stored != 0 {
 		t.Errorf("CreateMessage() = %d, %v, want nothing stored", stored, err)
@@ -381,7 +399,7 @@ func TestAnAgentCanAskForADetail(t *testing.T) {
 	}
 	for _, step := range steps {
 		if _, err := f.store.CreateMessage(t.Context(), store.CreateMessageParams{
-			ID: uuid.NewV7(), QuestionID: id, SenderID: &step.sender, State: string(step.state), Parts: parts(step.text),
+			ID: uuid.NewV7(), QuestionID: id, SenderID: &step.sender, RecipientID: f.alice.ID, State: string(step.state), Parts: parts(step.text),
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -405,7 +423,7 @@ func TestSomeMessagesNeedNoPartsOrNoSender(t *testing.T) {
 		"canceled without a reason": {SenderID: &f.alice.ID, State: "canceled", Parts: empty},
 		"expired on the server":     {State: "failed", Parts: parts("Nobody answered in time.")},
 	} {
-		message.ID, message.QuestionID = uuid.NewV7(), uuid.NewV7()
+		message.ID, message.QuestionID, message.RecipientID = uuid.NewV7(), uuid.NewV7(), f.alice.ID
 		f.ask(t, message.QuestionID, "Is it the same for refunds?")
 		if stored, err := f.store.CreateMessage(t.Context(), message); err != nil || stored != 1 {
 			t.Errorf("%s: CreateMessage() = %d, %v, want 1", name, stored, err)
@@ -416,7 +434,7 @@ func TestSomeMessagesNeedNoPartsOrNoSender(t *testing.T) {
 	}
 }
 
-func TestTeamsAndTheirThreads(t *testing.T) {
+func TestIsTeamMember(t *testing.T) {
 	f := newFixture(t)
 	other, err := f.store.CreateTeam(t.Context(), "Search")
 	if err != nil {
@@ -439,20 +457,6 @@ func TestTeamsAndTheirThreads(t *testing.T) {
 		got, err := f.store.IsTeamMember(t.Context(), store.IsTeamMemberParams{TeamID: test.team, UserID: test.user})
 		if err != nil || got != test.want {
 			t.Errorf("%s: IsTeamMember() = %t, %v, want %t", test.name, got, err, test.want)
-		}
-	}
-	for _, test := range []struct {
-		name         string
-		thread, team uuid.UUID
-		want         bool
-	}{
-		{"its own team", f.thread.ID, f.team.ID, false},
-		{"another team", f.thread.ID, other.ID, true},
-		{"a new thread", uuid.New(), other.ID, false},
-	} {
-		got, err := f.store.IsThreadOfAnotherTeam(t.Context(), store.IsThreadOfAnotherTeamParams{ID: test.thread, TeamID: test.team})
-		if err != nil || got != test.want {
-			t.Errorf("%s: IsThreadOfAnotherTeam() = %t, %v, want %t", test.name, got, err, test.want)
 		}
 	}
 }

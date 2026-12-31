@@ -7,6 +7,7 @@ package store
 
 import (
 	"context"
+	"time"
 
 	"uuid"
 )
@@ -32,29 +33,48 @@ func (q *Queries) ChangeQuestionState(ctx context.Context, arg ChangeQuestionSta
 	return result.RowsAffected(), nil
 }
 
+const claimQuestion = `-- name: ClaimQuestion :exec
+update questions set answerer_machine_id = $1::uuid
+where id = $2 and answerer_id = $3 and answerer_machine_id is null
+`
+
+type ClaimQuestionParams struct {
+	MachineID  uuid.UUID
+	ID         uuid.UUID
+	AnswererID uuid.UUID
+}
+
+// ClaimQuestion gives a question to the first machine that takes it. It changes
+// nothing when another one has it.
+func (q *Queries) ClaimQuestion(ctx context.Context, arg ClaimQuestionParams) error {
+	_, err := q.db.Exec(ctx, claimQuestion, arg.MachineID, arg.ID, arg.AnswererID)
+	return err
+}
+
 const createMessage = `-- name: CreateMessage :execrows
-insert into messages (id, question_id, sender_id, state, parts) values ($1, $2, $3, $4, $5)
+insert into messages (id, question_id, sender_id, recipient_id, state, parts, created_at)
+values ($1, $2, $3, $4, $5, $6, clock_timestamp())
 on conflict (id) do nothing
 `
 
 type CreateMessageParams struct {
-	ID         uuid.UUID
-	QuestionID uuid.UUID
-	SenderID   *uuid.UUID
-	State      string
-	Parts      []byte
+	ID          uuid.UUID
+	QuestionID  uuid.UUID
+	SenderID    *uuid.UUID
+	RecipientID uuid.UUID
+	State       string
+	Parts       []byte
 }
 
 // CreateMessage returns 0 when a message with this ID is already stored. Such a
-// message must change nothing, so call it before ChangeQuestionState, in the same
-// transaction. The question refuses the message, and the transaction must be rolled
-// back, when ChangeQuestionState returns 0 or when messages_final_key fails because
-// the question already ended.
+// message must change nothing. The date is the one of the clock and not of the start
+// of the transaction, so that the messages of a locked question stay in order.
 func (q *Queries) CreateMessage(ctx context.Context, arg CreateMessageParams) (int64, error) {
 	result, err := q.db.Exec(ctx, createMessage,
 		arg.ID,
 		arg.QuestionID,
 		arg.SenderID,
+		arg.RecipientID,
 		arg.State,
 		arg.Parts,
 	)
@@ -65,26 +85,36 @@ func (q *Queries) CreateMessage(ctx context.Context, arg CreateMessageParams) (i
 }
 
 const createQuestion = `-- name: CreateQuestion :execrows
-insert into questions (id, thread_id) values ($1, $2)
+insert into questions (id, thread_id, asker_id, answerer_id, asker_machine_id) values ($1, $2, $3, $4, $5)
 on conflict (id) do nothing
 `
 
 type CreateQuestionParams struct {
-	ID       uuid.UUID
-	ThreadID uuid.UUID
+	ID             uuid.UUID
+	ThreadID       uuid.UUID
+	AskerID        uuid.UUID
+	AnswererID     uuid.UUID
+	AskerMachineID uuid.UUID
 }
 
 // CreateQuestion returns 0 when a question with this ID is already stored.
 func (q *Queries) CreateQuestion(ctx context.Context, arg CreateQuestionParams) (int64, error) {
-	result, err := q.db.Exec(ctx, createQuestion, arg.ID, arg.ThreadID)
+	result, err := q.db.Exec(ctx, createQuestion,
+		arg.ID,
+		arg.ThreadID,
+		arg.AskerID,
+		arg.AnswererID,
+		arg.AskerMachineID,
+	)
 	if err != nil {
 		return 0, err
 	}
 	return result.RowsAffected(), nil
 }
 
-const createThread = `-- name: CreateThread :one
-insert into threads (id, team_id, asker_id, answerer_id) values ($1, $2, $3, $4) returning id, team_id, asker_id, answerer_id, created_at, closed_at
+const createThread = `-- name: CreateThread :exec
+insert into threads (id, team_id, asker_id, answerer_id) values ($1, $2, $3, $4)
+on conflict (id) do nothing
 `
 
 type CreateThreadParams struct {
@@ -94,13 +124,68 @@ type CreateThreadParams struct {
 	AnswererID uuid.UUID
 }
 
-func (q *Queries) CreateThread(ctx context.Context, arg CreateThreadParams) (Thread, error) {
-	row := q.db.QueryRow(ctx, createThread,
+// CreateThread does nothing when a thread already has this ID. FindThread then says
+// whose it is.
+func (q *Queries) CreateThread(ctx context.Context, arg CreateThreadParams) error {
+	_, err := q.db.Exec(ctx, createThread,
 		arg.ID,
 		arg.TeamID,
 		arg.AskerID,
 		arg.AnswererID,
 	)
+	return err
+}
+
+const expireQuestions = `-- name: ExpireQuestions :many
+with late as materialized (
+  select open.id from questions open
+  where open.state in ('submitted', 'working', 'input_required') and open.created_at < $1
+  order by open.created_at
+  limit 100
+  for update skip locked
+), expired as (
+  update questions set state = 'failed', updated_at = now()
+  where id in (select late.id from late)
+  returning id, asker_id
+)
+insert into messages (id, question_id, recipient_id, state, parts, created_at)
+select uuidv7(), id, asker_id, 'failed', $2, clock_timestamp() from expired
+returning recipient_id
+`
+
+type ExpireQuestionsParams struct {
+	Before time.Time
+	Reason []byte
+}
+
+// ExpireQuestions ends some of the questions that were asked before a date, and
+// returns who asked them. Two servers can call it at the same time.
+func (q *Queries) ExpireQuestions(ctx context.Context, arg ExpireQuestionsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, expireQuestions, arg.Before, arg.Reason)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var recipient_id uuid.UUID
+		if err := rows.Scan(&recipient_id); err != nil {
+			return nil, err
+		}
+		items = append(items, recipient_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const findThread = `-- name: FindThread :one
+select id, team_id, asker_id, answerer_id, created_at, closed_at from threads where id = $1
+`
+
+func (q *Queries) FindThread(ctx context.Context, id uuid.UUID) (Thread, error) {
+	row := q.db.QueryRow(ctx, findThread, id)
 	var i Thread
 	err := row.Scan(
 		&i.ID,
@@ -113,24 +198,35 @@ func (q *Queries) CreateThread(ctx context.Context, arg CreateThreadParams) (Thr
 	return i, err
 }
 
-const isThreadOfAnotherTeam = `-- name: IsThreadOfAnotherTeam :one
-select exists (select from threads where id = $1 and team_id <> $2)
+const isKnownMessage = `-- name: IsKnownMessage :one
+select exists (
+  select from messages
+  where id = $1 and sender_id = $2 and question_id = $3 and state = $4 and id <> question_id
+)
 `
 
-type IsThreadOfAnotherTeamParams struct {
-	ID     uuid.UUID
-	TeamID uuid.UUID
+type IsKnownMessageParams struct {
+	ID         uuid.UUID
+	SenderID   *uuid.UUID
+	QuestionID uuid.UUID
+	State      string
 }
 
-func (q *Queries) IsThreadOfAnotherTeam(ctx context.Context, arg IsThreadOfAnotherTeamParams) (bool, error) {
-	row := q.db.QueryRow(ctx, isThreadOfAnotherTeam, arg.ID, arg.TeamID)
+// IsKnownMessage tells whether the same detail or update is already stored.
+func (q *Queries) IsKnownMessage(ctx context.Context, arg IsKnownMessageParams) (bool, error) {
+	row := q.db.QueryRow(ctx, isKnownMessage,
+		arg.ID,
+		arg.SenderID,
+		arg.QuestionID,
+		arg.State,
+	)
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
 }
 
 const listMessages = `-- name: ListMessages :many
-select messages.id, messages.sender_id, messages.created_at, messages.question_id, messages.state, messages.parts from messages
+select messages.id, messages.sender_id, messages.created_at, messages.question_id, messages.state, messages.parts, messages.recipient_id, messages.delivered_at from messages
 join questions on questions.id = messages.question_id
 where questions.thread_id = $1
 order by messages.created_at, messages.id
@@ -152,6 +248,8 @@ func (q *Queries) ListMessages(ctx context.Context, threadID uuid.UUID) ([]Messa
 			&i.QuestionID,
 			&i.State,
 			&i.Parts,
+			&i.RecipientID,
+			&i.DeliveredAt,
 		); err != nil {
 			return nil, err
 		}
@@ -164,7 +262,7 @@ func (q *Queries) ListMessages(ctx context.Context, threadID uuid.UUID) ([]Messa
 }
 
 const listQuestions = `-- name: ListQuestions :many
-select id, thread_id, state, created_at, updated_at from questions where thread_id = $1 order by created_at, id
+select id, thread_id, state, created_at, updated_at, asker_id, answerer_id, asker_machine_id, answerer_machine_id from questions where thread_id = $1 order by created_at, id
 `
 
 func (q *Queries) ListQuestions(ctx context.Context, threadID uuid.UUID) ([]Question, error) {
@@ -182,6 +280,10 @@ func (q *Queries) ListQuestions(ctx context.Context, threadID uuid.UUID) ([]Ques
 			&i.State,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.AskerID,
+			&i.AnswererID,
+			&i.AskerMachineID,
+			&i.AnswererMachineID,
 		); err != nil {
 			return nil, err
 		}
@@ -191,4 +293,117 @@ func (q *Queries) ListQuestions(ctx context.Context, threadID uuid.UUID) ([]Ques
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockQuestion = `-- name: LockQuestion :one
+select questions.id, questions.thread_id, questions.state, questions.created_at, questions.updated_at, questions.asker_id, questions.answerer_id, questions.asker_machine_id, questions.answerer_machine_id, threads.team_id from questions
+join threads on threads.id = questions.thread_id
+where questions.id = $1
+for update of questions
+`
+
+type LockQuestionRow struct {
+	Question Question
+	TeamID   uuid.UUID
+}
+
+// LockQuestion makes the other changes of this question wait for the end of the
+// transaction.
+func (q *Queries) LockQuestion(ctx context.Context, id uuid.UUID) (LockQuestionRow, error) {
+	row := q.db.QueryRow(ctx, lockQuestion, id)
+	var i LockQuestionRow
+	err := row.Scan(
+		&i.Question.ID,
+		&i.Question.ThreadID,
+		&i.Question.State,
+		&i.Question.CreatedAt,
+		&i.Question.UpdatedAt,
+		&i.Question.AskerID,
+		&i.Question.AnswererID,
+		&i.Question.AskerMachineID,
+		&i.Question.AnswererMachineID,
+		&i.TeamID,
+	)
+	return i, err
+}
+
+const nextMessage = `-- name: NextMessage :one
+select messages.id, messages.question_id, messages.state, messages.parts,
+  questions.thread_id, threads.team_id, asker.username as asker
+from messages
+join questions on questions.id = messages.question_id
+join threads on threads.id = questions.thread_id
+join users asker on asker.id = questions.asker_id
+join team_members on team_members.team_id = threads.team_id and team_members.user_id = messages.recipient_id
+where messages.recipient_id = $1 and messages.delivered_at is null and (
+  (questions.asker_id = $1 and questions.asker_machine_id = $2)
+  or (
+    questions.answerer_id = $1
+    and (questions.answerer_machine_id = $2::uuid or (questions.answerer_machine_id is null and $3::boolean))
+    and case messages.state
+      when 'canceled' then questions.answerer_machine_id is not null
+      else questions.state in ('submitted', 'working', 'input_required')
+    end
+  )
+)
+order by messages.created_at, messages.id
+limit 1
+`
+
+type NextMessageParams struct {
+	PersonID       uuid.UUID
+	MachineID      uuid.UUID
+	TakesQuestions bool
+}
+
+type NextMessageRow struct {
+	ID         uuid.UUID
+	QuestionID uuid.UUID
+	State      string
+	Parts      []byte
+	ThreadID   uuid.UUID
+	TeamID     uuid.UUID
+	Asker      string
+}
+
+// NextMessage returns the oldest message that a machine still has to receive. Its
+// owner must be in the team at this moment. A question goes to a machine that takes
+// new ones, then all that follows goes to the same machine. What the one who asks
+// receives goes to the machine that asked. When a question is over, its content is
+// useless, and its cancellation only matters to a machine that took it.
+func (q *Queries) NextMessage(ctx context.Context, arg NextMessageParams) (NextMessageRow, error) {
+	row := q.db.QueryRow(ctx, nextMessage, arg.PersonID, arg.MachineID, arg.TakesQuestions)
+	var i NextMessageRow
+	err := row.Scan(
+		&i.ID,
+		&i.QuestionID,
+		&i.State,
+		&i.Parts,
+		&i.ThreadID,
+		&i.TeamID,
+		&i.Asker,
+	)
+	return i, err
+}
+
+const setDelivered = `-- name: SetDelivered :exec
+update messages set delivered_at = now() from questions
+where messages.id = $1 and messages.recipient_id = $2 and messages.delivered_at is null
+  and questions.id = messages.question_id
+  and $3::uuid = case messages.recipient_id
+    when questions.asker_id then questions.asker_machine_id
+    else questions.answerer_machine_id
+  end
+`
+
+type SetDeliveredParams struct {
+	ID        uuid.UUID
+	PersonID  uuid.UUID
+	MachineID uuid.UUID
+}
+
+// SetDelivered only accepts the machine that NextMessage gives the message to.
+func (q *Queries) SetDelivered(ctx context.Context, arg SetDeliveredParams) error {
+	_, err := q.db.Exec(ctx, setDelivered, arg.ID, arg.PersonID, arg.MachineID)
+	return err
 }

@@ -10,6 +10,7 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"sync"
 	"time"
 	"uuid"
 
@@ -108,18 +109,26 @@ func (s *server) httpServer() *http.Server {
 // Serve handles requests on listener until ctx is canceled or listener fails. It
 // then closes the connections of the machines and lets the requests in progress
 // finish.
-func Serve(ctx context.Context, listener net.Listener, database Database) error {
+//
+// A question without an answer ends after questionExpiry.
+func Serve(ctx context.Context, listener net.Listener, database Database, questionExpiry time.Duration) error {
 	s := newServer(database)
 	httpServer := s.httpServer()
 
 	failed := make(chan error, 1)
 	go func() { failed <- httpServer.Serve(listener) }()
 
+	expiryCtx, stopExpiry := context.WithCancel(ctx)
+	var expiry sync.WaitGroup
+	expiry.Go(func() { s.expire(expiryCtx, questionExpiry) })
+
 	var failure error
 	select {
 	case failure = <-failed:
 	case <-ctx.Done():
 	}
+	stopExpiry()
+	defer expiry.Wait()
 
 	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
 	defer cancel()

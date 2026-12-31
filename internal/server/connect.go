@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -18,17 +19,21 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/madaagain/mikoshi/internal/protocol"
+	"github.com/madaagain/mikoshi/internal/server/database"
 	"github.com/madaagain/mikoshi/internal/server/database/store"
 	"github.com/madaagain/mikoshi/internal/version"
 )
 
 const (
 	// A machine that disappears is offline after both of these, or once the messages
-	// that it sent before are handled.
+	// on their way in both directions had the time to arrive.
 	pingInterval = 30 * time.Second
 	pingTimeout  = 10 * time.Second
 
-	sendTimeout  = 10 * time.Second
+	// A large message takes longer, up to one second for each slowest bytes.
+	sendTimeout = 10 * time.Second
+	slowest     = 8 * 1024
+
 	queryTimeout = 5 * time.Second
 
 	// checkLimit is how long a connection stays open while its token cannot be
@@ -50,9 +55,10 @@ your own machine, always connect over TLS.
 | 426 | The token is valid, but the request does not open a WebSocket. |
 | 503 | The server is stopping, or cannot check the token. Try again later. |
 
-Both sides then exchange the messages of the [protocol](../protocol/). For now,
-the server says `+"`hello`"+`, answers a message that it refuses with an
-`+"`error`"+`, and ignores the others.
+Both sides then exchange the messages of the [protocol](../protocol/). The server
+says `+"`hello`"+`, stores the questions and what follows them, and
+[delivers them](../protocol/#delivery). It checks the team of a `+"`status`"+`, but
+does nothing with it yet.
 
 A machine belongs to a person, and one connection serves all their teams. Each
 message that names a team is refused unless the person is in it at that moment.
@@ -60,8 +66,9 @@ message that names a team is refused unless the person is in it at that moment.
 Every %d seconds, the server sends a ping, waits at most %d seconds for a sign of
 life, and checks the token again. A machine that disappears is therefore offline
 after %d seconds at most, unless the server is still busy with the messages that
-it sent before. A machine has one connection at a time: a new one replaces the
-previous one.
+it sent before. It has up to %d more seconds while a large message is on its way to
+it, which is enough at %d KiB per second. A machine has one connection at a time: a
+new one replaces the previous one.
 
 When the server decides to close the connection, it gives one of these codes. A
 machine that is silent, too slow to read, or that breaks the rules of WebSocket
@@ -76,16 +83,21 @@ is cut off without one of them.
 | %d | The same machine opened another connection. |
 | %d | The version of the protocol is not supported. |`,
 	int(pingInterval.Seconds()), int(pingTimeout.Seconds()), int((pingInterval + pingTimeout).Seconds()),
+	int(sendTimeout.Seconds())+protocol.MaxSize/slowest, slowest/1024,
 	stopping.code, tooBig.code, uncheckable.code, int(checkLimit.Minutes()),
 	revoked.code, replaced.code, unsupportedVersion.code)
 
-// Database is what the server reads.
+// Database is what the server reads and stores.
 type Database interface {
 	// FindActiveMachine returns pgx.ErrNoRows when the token is unknown or revoked.
 	FindActiveMachine(ctx context.Context, tokenHash []byte) (store.Machine, error)
 	ListTeams(ctx context.Context, userID uuid.UUID) ([]store.ListTeamsRow, error)
 	IsTeamMember(ctx context.Context, arg store.IsTeamMemberParams) (bool, error)
-	IsThreadOfAnotherTeam(ctx context.Context, arg store.IsThreadOfAnotherTeamParams) (bool, error)
+	// These four are described in the database package.
+	Accept(ctx context.Context, from store.Machine, message protocol.Message) (recipient uuid.UUID, err error)
+	Next(ctx context.Context, to store.Machine, takesQuestions bool) (protocol.Message, error)
+	Delivered(ctx context.Context, to store.Machine, message uuid.UUID) error
+	Expire(ctx context.Context, before time.Time) (askers []uuid.UUID, err error)
 }
 
 // connect keeps a machine online until one of the two sides ends the connection.
@@ -114,28 +126,33 @@ func (s *server) connect(w http.ResponseWriter, r *http.Request) {
 
 	ctx, end := context.WithCancelCause(uncanceled)
 	defer end(nil)
-	connection := &connection{socket: socket, tcp: hijacker.conn, arrival: arrival, end: end}
-	if err := s.connections.add(machine.ID, connection); err != nil {
+	connection := &connection{
+		machine: machine, socket: socket, tcp: hijacker.conn, arrival: arrival, end: end,
+		greeted: make(chan struct{}), awake: make(chan struct{}, 1),
+	}
+	if err := s.connections.add(connection); err != nil {
 		connection.close(err)
 		return
 	}
 
 	var loops sync.WaitGroup
-	loops.Go(func() { end(s.receive(uncanceled, connection, machine.UserID)) })
+	loops.Go(func() { end(s.receive(uncanceled, connection)) })
 	loops.Go(func() { end(s.watch(ctx, connection, hash)) })
+	loops.Go(func() { end(s.deliver(ctx, connection)) })
 	<-ctx.Done()
-	s.connections.remove(machine.ID, connection)
+	s.connections.remove(connection)
 	connection.close(context.Cause(ctx))
 	loops.Wait()
 }
 
-// receive reads the messages of a person until the connection ends, and returns
+// receive reads the messages of a machine until the connection ends, and returns
 // why.
-func (s *server) receive(ctx context.Context, connection *connection, sender uuid.UUID) error {
+func (s *server) receive(ctx context.Context, connection *connection) error {
 	socket := connection.socket
-	if err := send(ctx, socket, protocol.Hello{Build: version.Get().Version}); err != nil {
+	if err := connection.send(ctx, protocol.Hello{Build: version.Get().Version}); err != nil {
 		return err
 	}
+	close(connection.greeted)
 	for {
 		_, data, err := socket.Read(ctx)
 		if errors.Is(err, websocket.ErrMessageTooBig) {
@@ -145,20 +162,26 @@ func (s *server) receive(ctx context.Context, connection *connection, sender uui
 			return err
 		}
 		message, err := protocol.Decode(data)
+		var confirmation protocol.Body
 		if err == nil {
-			err = s.check(ctx, sender, message)
-			// The answer to a ping waits behind the messages that are being checked.
+			confirmation, err = s.handle(ctx, connection, message)
+			// The answer to a ping waits behind the messages that are being handled.
 			connection.tcp.heard.Store(true)
+		}
+		if err == nil && confirmation != nil {
+			if err := connection.send(ctx, confirmation); err != nil {
+				return err
+			}
 		}
 		if err == nil || errors.Is(err, protocol.ErrUnreadableError) {
 			continue
 		}
 		refusal, refused := errors.AsType[protocol.Error](err)
 		if !refused {
-			slog.Error("check a message", "error", err)
+			slog.Error("handle a message", "error", err)
 			return uncheckable
 		}
-		if err := send(ctx, socket, refusal); err != nil {
+		if err := connection.send(ctx, refusal); err != nil {
 			return err
 		}
 		if refusal.Code == protocol.CodeUnsupportedVersion {
@@ -167,48 +190,63 @@ func (s *server) receive(ctx context.Context, connection *connection, sender uui
 	}
 }
 
-// check refuses a message for a team that its sender is not in, and a question in
-// a thread of another team. It asks the database every time, so that leaving a team
-// takes effect at once.
-func (s *server) check(ctx context.Context, sender uuid.UUID, message protocol.Message) error {
-	question, isQuestion := message.Body.(protocol.Question)
-	team := question.Team
-	if status, ok := message.Body.(protocol.Status); ok {
-		team = status.Team
-	} else if !isQuestion {
-		return nil // It names no team.
-	}
+// handle does what a message asks. It returns the confirmation to send, if the
+// message needs one. It asks the database every time, so that leaving a team takes
+// effect at once.
+func (s *server) handle(ctx context.Context, connection *connection, message protocol.Message) (protocol.Body, error) {
 	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
 	defer cancel()
+	machine := connection.machine
+	switch body := message.Body.(type) {
+	case protocol.Status:
+		member, err := s.database.IsTeamMember(ctx, store.IsTeamMemberParams{TeamID: body.Team, UserID: machine.UserID})
+		if err == nil && !member {
+			err = database.UnknownTeam(message.ID)
+		}
+		return nil, err
+	case protocol.Question, protocol.Detail, protocol.Update:
+		recipient, err := s.database.Accept(ctx, machine, message)
+		if err != nil {
+			return nil, err
+		}
+		s.connections.wake(recipient)
+		return protocol.Ack{ReplyTo: message.ID}, nil
+	case protocol.Ack:
+		return nil, s.delivered(ctx, connection, body.ReplyTo)
+	case protocol.Error:
+		code := body.Code
+		if !slices.ContainsFunc(protocol.Codes(), func(known protocol.CodeDescription) bool { return known.Code == code }) {
+			code = "unknown" // The machine can write anything there.
+		}
+		slog.Warn("a machine refused a message", "machine", machine.ID, "message", body.ReplyTo, "code", code)
+		// The same message would be refused again, and block the next ones.
+		return nil, s.delivered(ctx, connection, body.ReplyTo)
+	}
+	return nil, nil
+}
 
-	member, err := s.database.IsTeamMember(ctx, store.IsTeamMemberParams{TeamID: team, UserID: sender})
-	if err != nil {
-		return fmt.Errorf("find a member: %w", err)
+func (s *server) delivered(ctx context.Context, connection *connection, message uuid.UUID) error {
+	if err := s.database.Delivered(ctx, connection.machine, message); err != nil {
+		return err
 	}
-	if !member {
-		return protocol.Error{ReplyTo: message.ID, Code: protocol.CodeUnknownTeam, Message: "you are in no team with this ID"}
-	}
-	if !isQuestion {
-		return nil
-	}
-	taken, err := s.database.IsThreadOfAnotherTeam(ctx, store.IsThreadOfAnotherTeamParams{ID: question.Thread, TeamID: team})
-	if err != nil {
-		return fmt.Errorf("find a thread: %w", err)
-	}
-	if taken {
-		return protocol.Error{ReplyTo: message.ID, Code: protocol.CodeUnavailableThread, Message: "this thread cannot be used in this team"}
-	}
+	connection.confirm(message)
 	return nil
 }
 
-func send(ctx context.Context, socket *websocket.Conn, body protocol.Body) error {
-	data, err := protocol.Encode(protocol.New(body))
+func (c *connection) send(ctx context.Context, body protocol.Body) error {
+	return c.sendMessage(ctx, protocol.New(body))
+}
+
+func (c *connection) sendMessage(ctx context.Context, message protocol.Message) error {
+	data, err := protocol.Encode(message)
 	if err != nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(ctx, sendTimeout)
+	ctx, cancel := context.WithTimeout(ctx, sendTimeout+c.transfer(len(data)))
 	defer cancel()
-	return socket.Write(ctx, websocket.MessageText, data)
+	c.sending.Add(1)
+	defer c.sending.Add(-1)
+	return c.socket.Write(ctx, websocket.MessageText, data)
 }
 
 // watch checks regularly that the machine still answers and that its token is
@@ -226,6 +264,8 @@ func (s *server) watch(ctx context.Context, connection *connection, tokenHash []
 		if err := connection.ping(context.WithoutCancel(ctx)); err != nil {
 			return err
 		}
+		// Another server can have stored a message for this machine.
+		connection.wake()
 		_, err := s.findMachine(context.WithoutCancel(ctx), tokenHash)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return revoked
@@ -243,12 +283,19 @@ func (s *server) watch(ctx context.Context, connection *connection, tokenHash []
 
 // ping fails when the machine gives no sign of life.
 func (c *connection) ping(ctx context.Context) error {
-	ctx, cancel := context.WithTimeout(ctx, pingTimeout)
+	// A message that is being written has its own limit. The library would end the
+	// connection, because it only gives a ping five seconds to leave.
+	if c.sending.Load() > 0 {
+		return nil
+	}
+	// What was written can still be on its way.
+	ctx, cancel := context.WithTimeout(ctx, pingTimeout+c.transfer(0))
 	defer cancel()
 	c.tcp.heard.Store(false)
 	err := c.socket.Ping(ctx)
-	// On a slow network, the answer waits behind the message that is being sent.
-	if err != nil && c.tcp.heard.Load() {
+	// On a slow network, the answer waits behind the message that is being sent, in
+	// one direction or the other.
+	if err != nil && (c.tcp.heard.Load() || c.sending.Load() > 0) {
 		return nil
 	}
 	return err

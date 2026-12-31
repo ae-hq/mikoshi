@@ -48,6 +48,52 @@ func (q *Queries) CreateUser(ctx context.Context, username string) (User, error)
 	return i, err
 }
 
+const findMember = `-- name: FindMember :one
+select users.id, users.username from users
+join team_members on team_members.user_id = users.id
+where team_members.team_id = $1 and users.id = $2
+`
+
+type FindMemberParams struct {
+	TeamID uuid.UUID
+	ID     uuid.UUID
+}
+
+type FindMemberRow struct {
+	ID       uuid.UUID
+	Username string
+}
+
+func (q *Queries) FindMember(ctx context.Context, arg FindMemberParams) (FindMemberRow, error) {
+	row := q.db.QueryRow(ctx, findMember, arg.TeamID, arg.ID)
+	var i FindMemberRow
+	err := row.Scan(&i.ID, &i.Username)
+	return i, err
+}
+
+const findMemberByName = `-- name: FindMemberByName :one
+select users.id, users.username from users
+join team_members on team_members.user_id = users.id
+where team_members.team_id = $1 and lower(users.username) = lower($2)
+`
+
+type FindMemberByNameParams struct {
+	TeamID   uuid.UUID
+	Username string
+}
+
+type FindMemberByNameRow struct {
+	ID       uuid.UUID
+	Username string
+}
+
+func (q *Queries) FindMemberByName(ctx context.Context, arg FindMemberByNameParams) (FindMemberByNameRow, error) {
+	row := q.db.QueryRow(ctx, findMemberByName, arg.TeamID, arg.Username)
+	var i FindMemberByNameRow
+	err := row.Scan(&i.ID, &i.Username)
+	return i, err
+}
+
 const isTeamMember = `-- name: IsTeamMember :one
 select exists (select from team_members where team_id = $1 and user_id = $2)
 `

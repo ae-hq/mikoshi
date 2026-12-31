@@ -225,3 +225,50 @@ func TestARefusedRollbackChangesNothing(t *testing.T) {
 		t.Errorf("DownTo(2) once everybody has a team = %v, want nil", err)
 	}
 }
+
+func TestTheRollbackOfTheDeliveries(t *testing.T) {
+	provider, conn := migrateTo(t, 3)
+	before := describe(t, conn)
+	if _, err := provider.UpTo(t.Context(), 4); err != nil {
+		t.Fatal(err)
+	}
+	after := describe(t, conn)
+	if _, err := provider.DownTo(t.Context(), 3); err != nil {
+		t.Fatal(err)
+	}
+	if got := describe(t, conn); !reflect.DeepEqual(got, before) {
+		t.Errorf("schema after the rollback = %q, want %q", got, before)
+	}
+	if _, err := provider.UpTo(t.Context(), 4); err != nil {
+		t.Fatal(err)
+	}
+	if got := describe(t, conn); !reflect.DeepEqual(got, after) {
+		t.Errorf("schema after the second migration = %q, want %q", got, after)
+	}
+	// With a question, the rollback works, and the next migration stops without a loss.
+	if _, err := conn.Exec(t.Context(), `
+		with person as (insert into users (username) values ('alice'), ('bob') returning id),
+		team as (insert into teams (name) values ('Payments') returning id),
+		machine as (insert into machines (user_id, name, token_hash) select min(id::text)::uuid, 'laptop', sha256('a') from person returning id),
+		thread as (insert into threads (id, team_id, asker_id, answerer_id)
+			select uuidv7(), team.id, min(person.id::text)::uuid, max(person.id::text)::uuid from team, person group by team.id returning *),
+		question as (insert into questions (id, thread_id, asker_id, answerer_id, asker_machine_id)
+			select uuidv7(), thread.id, asker_id, answerer_id, machine.id from thread, machine returning *)
+		insert into messages (id, question_id, sender_id, recipient_id, state, parts)
+			select id, id, asker_id, answerer_id, 'submitted', '[{"text":"Why?"}]' from question`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.DownTo(t.Context(), 3); err != nil {
+		t.Fatal(err)
+	}
+	rows := content(t, conn)
+	if _, err := provider.UpTo(t.Context(), 4); err == nil {
+		t.Error("UpTo(4) succeeded, want it to stop instead of guessing who asked")
+	}
+	if got := content(t, conn); !reflect.DeepEqual(got, rows) || len(got) == 0 {
+		t.Errorf("rows = %q, want %q", got, rows)
+	}
+	if got := describe(t, conn); !reflect.DeepEqual(got, before) {
+		t.Errorf("schema after a migration that stopped = %q, want %q", got, before)
+	}
+}

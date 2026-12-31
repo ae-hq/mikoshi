@@ -48,9 +48,10 @@ your own machine, always connect over TLS.
 | 426 | The token is valid, but the request does not open a WebSocket. |
 | 503 | The server is stopping, or cannot check the token. Try again later. |
 
-Both sides then exchange the messages of the [protocol](../protocol/). For now,
-the server says `hello`, answers a message that it refuses with an
-`error`, and ignores the others.
+Both sides then exchange the messages of the [protocol](../protocol/). The server
+says `hello`, stores the questions and what follows them, and
+[delivers them](../protocol/#delivery). It checks the team of a `status`, but
+does nothing with it yet.
 
 A machine belongs to a person, and one connection serves all their teams. Each
 message that names a team is refused unless the person is in it at that moment.
@@ -58,8 +59,9 @@ message that names a team is refused unless the person is in it at that moment.
 Every 30 seconds, the server sends a ping, waits at most 10 seconds for a sign of
 life, and checks the token again. A machine that disappears is therefore offline
 after 40 seconds at most, unless the server is still busy with the messages that
-it sent before. A machine has one connection at a time: a new one replaces the
-previous one.
+it sent before. It has up to 42 more seconds while a large message is on its way to
+it, which is enough at 8 KiB per second. A machine has one connection at a time: a
+new one replaces the previous one.
 
 When the server decides to close the connection, it gives one of these codes. A
 machine that is silent, too slow to read, or that breaks the rules of WebSocket

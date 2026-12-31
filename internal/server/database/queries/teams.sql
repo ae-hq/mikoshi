@@ -15,3 +15,13 @@ select teams.id, teams.name from teams
 join team_members on team_members.team_id = teams.id
 where team_members.user_id = $1
 order by lower(teams.name), teams.id;
+
+-- name: FindMember :one
+select users.id, users.username from users
+join team_members on team_members.user_id = users.id
+where team_members.team_id = $1 and users.id = $2;
+
+-- name: FindMemberByName :one
+select users.id, users.username from users
+join team_members on team_members.user_id = users.id
+where team_members.team_id = $1 and lower(users.username) = lower(@username);

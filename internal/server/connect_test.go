@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -37,10 +38,18 @@ type fakeDatabase struct {
 	mu     sync.Mutex
 	tokens map[string]uuid.UUID
 	err    error
-	// The person has the same ID as their machine.
+	// The person has the same ID as their machine, unless owners says otherwise.
+	owners  map[uuid.UUID]uuid.UUID
 	members map[store.IsTeamMemberParams]bool
 	// threads gives the team of each thread.
 	threads map[uuid.UUID]uuid.UUID
+	// pending holds the messages that wait for each person.
+	pending map[uuid.UUID][]protocol.Message
+	// asked gives who asked each question.
+	asked map[uuid.UUID]uuid.UUID
+	// expiries holds the limits that the server gave, and expired the next answers.
+	expiries []time.Time
+	expired  [][]uuid.UUID
 }
 
 func (f *fakeDatabase) FindActiveMachine(_ context.Context, hash []byte) (store.Machine, error) {
@@ -51,6 +60,9 @@ func (f *fakeDatabase) FindActiveMachine(_ context.Context, hash []byte) (store.
 	}
 	for token, id := range f.tokens {
 		if sum := sha256.Sum256([]byte(token)); bytes.Equal(sum[:], hash) {
+			if owner, ok := f.owners[id]; ok {
+				return store.Machine{ID: id, UserID: owner}, nil
+			}
 			return store.Machine{ID: id, UserID: id}, nil
 		}
 	}
@@ -63,11 +75,81 @@ func (f *fakeDatabase) IsTeamMember(_ context.Context, member store.IsTeamMember
 	return f.members[member], f.err
 }
 
-func (f *fakeDatabase) IsThreadOfAnotherTeam(_ context.Context, thread store.IsThreadOfAnotherTeamParams) (bool, error) {
+// Accept only knows the rules that these tests need. The real ones are tested with
+// the database.
+func (f *fakeDatabase) Accept(_ context.Context, from store.Machine, message protocol.Message) (uuid.UUID, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	team, exists := f.threads[thread.ID]
-	return exists && team != thread.TeamID, f.err
+	if f.err != nil {
+		return uuid.UUID{}, f.err
+	}
+	var recipient uuid.UUID
+	switch body := message.Body.(type) {
+	case protocol.Question:
+		if !f.members[store.IsTeamMemberParams{TeamID: body.Team, UserID: from.UserID}] {
+			return recipient, database.UnknownTeam(message.ID)
+		}
+		if team, exists := f.threads[body.Thread]; exists && team != body.Team {
+			return recipient, protocol.Error{ReplyTo: message.ID, Code: protocol.CodeUnavailableThread, Message: "no"}
+		}
+		recipient = f.tokens[body.Teammate]
+		if f.asked == nil {
+			f.asked = map[uuid.UUID]uuid.UUID{}
+		}
+		f.asked[message.ID] = from.UserID
+	case protocol.Update:
+		asker, exists := f.asked[body.Question]
+		if !exists {
+			return recipient, protocol.Error{ReplyTo: message.ID, Code: protocol.CodeUnknownQuestion, Message: "no"}
+		}
+		recipient = asker
+	default:
+		return recipient, protocol.Error{ReplyTo: message.ID, Code: protocol.CodeUnknownQuestion, Message: "no"}
+	}
+	f.store(recipient, message)
+	return recipient, nil
+}
+
+func (f *fakeDatabase) store(recipient uuid.UUID, message protocol.Message) {
+	if f.pending == nil {
+		f.pending = map[uuid.UUID][]protocol.Message{}
+	}
+	f.pending[recipient] = append(f.pending[recipient], message)
+}
+
+func (f *fakeDatabase) Next(_ context.Context, to store.Machine, takesQuestions bool) (protocol.Message, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.err != nil {
+		return protocol.Message{}, f.err
+	}
+	for _, message := range f.pending[to.UserID] {
+		if _, question := message.Body.(protocol.Question); takesQuestions || !question {
+			return message, nil
+		}
+	}
+	return protocol.Message{}, database.ErrNoMessage
+}
+
+func (f *fakeDatabase) Delivered(_ context.Context, to store.Machine, id uuid.UUID) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if waiting := f.pending[to.UserID]; len(waiting) > 0 {
+		f.pending[to.UserID] = slices.DeleteFunc(waiting, func(message protocol.Message) bool { return message.ID == id })
+	}
+	return f.err
+}
+
+func (f *fakeDatabase) Expire(_ context.Context, before time.Time) ([]uuid.UUID, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.expiries = append(f.expiries, before)
+	if f.err != nil || len(f.expired) == 0 {
+		return nil, f.err
+	}
+	askers := f.expired[0]
+	f.expired = f.expired[1:]
+	return askers, nil
 }
 
 func (f *fakeDatabase) ListTeams(_ context.Context, person uuid.UUID) ([]store.ListTeamsRow, error) {
@@ -564,28 +646,36 @@ func TestAClientCannotHoldAConnectionThatCloses(t *testing.T) {
 func write(t *testing.T, conn *websocket.Conn, body protocol.Body) uuid.UUID {
 	t.Helper()
 	message := protocol.New(body)
-	data, err := protocol.Encode(message)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := conn.Write(t.Context(), websocket.MessageText, data); err != nil {
-		t.Fatal(err)
-	}
+	writeMessage(t, conn, message)
 	return message.ID
+}
+
+func writeMessage(t *testing.T, conn *websocket.Conn, message protocol.Message) {
+	t.Helper()
+	if err := push(t.Context(), conn, message); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func ask(team, thread uuid.UUID) protocol.Question {
 	return protocol.Question{Team: team, Thread: thread, Teammate: "bob", Parts: []protocol.Part{{Text: "Why?"}}}
 }
 
-// wantRefused reads the next message. The server answers in order and says nothing
-// about a message that it accepts, so the ones sent before were accepted. It returns
-// the text of the refusal.
-func wantRefused(t *testing.T, conn *websocket.Conn, id uuid.UUID, code protocol.Code) (text string) {
+// wantConfirmed reads the next message.
+func wantConfirmed(t *testing.T, conn *websocket.Conn, id uuid.UUID) {
+	t.Helper()
+	if got := read(t, conn).Body; got != (protocol.Ack{ReplyTo: id}) {
+		t.Errorf("answer = %+v, want a confirmation of the message %s", got, id)
+	}
+}
+
+// wantUnknownTeam reads the next message. The server answers in order, so the ones sent
+// before were accepted. It returns the text of the refusal.
+func wantUnknownTeam(t *testing.T, conn *websocket.Conn, id uuid.UUID) (text string) {
 	t.Helper()
 	refusal, ok := read(t, conn).Body.(protocol.Error)
-	if !ok || refusal.ReplyTo != id || refusal.Code != code {
-		t.Errorf("answer = %+v, want %s for the message %s", refusal, code, id)
+	if !ok || refusal.ReplyTo != id || refusal.Code != protocol.CodeUnknownTeam {
+		t.Errorf("answer = %+v, want %s for the message %s", refusal, protocol.CodeUnknownTeam, id)
 	}
 	return refusal.Message
 }
@@ -597,15 +687,15 @@ func TestOneConnectionServesEveryTeamOfAPerson(t *testing.T) {
 		conn, _ := h.dial("alice")
 		for _, team := range []uuid.UUID{first, second} {
 			write(t, conn, protocol.Status{Team: team})
-			write(t, conn, ask(team, uuid.New()))
+			wantConfirmed(t, conn, write(t, conn, ask(team, uuid.New())))
 		}
 
 		// Both teams must look the same from outside.
 		var messages []string
 		for _, team := range []uuid.UUID{foreign, uuid.New()} {
 			messages = append(messages,
-				wantRefused(t, conn, write(t, conn, protocol.Status{Team: team}), protocol.CodeUnknownTeam),
-				wantRefused(t, conn, write(t, conn, ask(team, uuid.New())), protocol.CodeUnknownTeam))
+				wantUnknownTeam(t, conn, write(t, conn, protocol.Status{Team: team})),
+				wantUnknownTeam(t, conn, write(t, conn, ask(team, uuid.New()))))
 		}
 		for _, message := range messages {
 			if message != messages[0] {
@@ -624,27 +714,12 @@ func TestLeavingATeamTakesEffectOnAnOpenConnection(t *testing.T) {
 		synctest.Wait()
 
 		h.machines.leave("alice", left)
-		wantRefused(t, conn, write(t, conn, protocol.Status{Team: left}), protocol.CodeUnknownTeam)
+		wantUnknownTeam(t, conn, write(t, conn, protocol.Status{Team: left}))
 		write(t, conn, protocol.Status{Team: kept})
-		wantRefused(t, conn, write(t, conn, ask(left, uuid.New())), protocol.CodeUnknownTeam)
+		wantUnknownTeam(t, conn, write(t, conn, ask(left, uuid.New())))
 		if h.online() != 1 {
 			t.Error("the machine is offline, want it to serve its other team")
 		}
-	})
-}
-
-func TestAThreadStaysInItsTeam(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		h := newHarness(t)
-		first, second, foreign := h.machines.join("alice"), h.machines.join("alice"), h.machines.join("bob")
-		thread, foreignThread := uuid.New(), uuid.New()
-		h.machines.threads = map[uuid.UUID]uuid.UUID{thread: first, foreignThread: foreign}
-		conn, _ := h.dial("alice")
-		write(t, conn, ask(first, thread))
-		wantRefused(t, conn, write(t, conn, ask(second, thread)), protocol.CodeUnavailableThread)
-		wantRefused(t, conn, write(t, conn, ask(first, foreignThread)), protocol.CodeUnavailableThread)
-		// The answer for a team that she is not in says nothing about its threads.
-		wantRefused(t, conn, write(t, conn, ask(foreign, foreignThread)), protocol.CodeUnknownTeam)
 	})
 }
 
@@ -674,8 +749,10 @@ func TestStoppingRefusesNewConnections(t *testing.T) {
 	})
 }
 
-// This is the only test where the token and the teams go through the real queries.
-func TestServeWithTheDatabase(t *testing.T) {
+// These are the only tests where the token, the teams and the questions go through
+// the real queries.
+func newPool(t *testing.T) *pgxpool.Pool {
+	t.Helper()
 	databaseURL := databasetest.New(t)
 	if _, err := database.Migrate(t.Context(), databaseURL); err != nil {
 		t.Fatal(err)
@@ -685,31 +762,53 @@ func TestServeWithTheDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	queries := store.New(pool)
+	return pool
+}
+
+// serveTCP runs the server until the returned function stops it.
+func serveTCP(t *testing.T, database Database) (address string, stop func()) {
+	t.Helper()
+	var listenConfig net.ListenConfig
+	listener, err := listenConfig.Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.WithoutCancel(t.Context()))
+	done := make(chan error, 1)
+	go func() { done <- Serve(ctx, listener, database, time.Hour) }()
+	stop = sync.OnceFunc(func() {
+		cancel()
+		select {
+		case err := <-done:
+			if err != nil {
+				t.Errorf("Serve() = %v, want nil", err)
+			}
+		case <-time.After(2 * closeTimeout):
+			t.Error("Serve() did not stop")
+		}
+	})
+	t.Cleanup(stop)
+	return "http://" + listener.Addr().String(), stop
+}
+
+func TestServeWithTheDatabase(t *testing.T) {
+	pool := newPool(t)
+	queries := database.NewStore(pool)
 	valid, team := createMachine(t, queries)
 	old, foreign := createMachine(t, queries)
 	oldHash := sha256.Sum256([]byte(old))
 	if _, err := pool.Exec(t.Context(), "update machines set revoked_at = now() where token_hash = $1", oldHash[:]); err != nil {
 		t.Fatal(err)
 	}
-
-	var listenConfig net.ListenConfig
-	listener, err := listenConfig.Listen(t.Context(), "tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
-	done := make(chan error, 1)
-	go func() { done <- Serve(ctx, listener, queries) }()
-	url := "http://" + listener.Addr().String() + "/api/connect"
+	server, stop := serveTCP(t, queries)
+	url := server + protocol.ConnectPath
 
 	for name, token := range map[string]string{"revoked": old, "unknown": rand.Text()} {
 		if _, got, err := open(t, url, token, http.DefaultClient); got != http.StatusUnauthorized {
 			t.Errorf("%s token: status = %d, %v, want 401", name, got, err)
 		}
 	}
-	response, err := http.DefaultClient.Do(teamsRequest(t, "http://"+listener.Addr().String(), valid))
+	response, err := http.DefaultClient.Do(teamsRequest(t, server, valid))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -717,23 +816,14 @@ func TestServeWithTheDatabase(t *testing.T) {
 	wantTeams(t, response, protocol.Team{ID: team, Name: "Payments"})
 	conn := dial(t, url, valid, http.DefaultClient)
 	write(t, conn, protocol.Status{Team: team})
-	write(t, conn, ask(team, uuid.New()))
-	wantRefused(t, conn, write(t, conn, protocol.Status{Team: foreign}), protocol.CodeUnknownTeam)
+	wantUnknownTeam(t, conn, write(t, conn, protocol.Status{Team: foreign}))
 	code := answerPings(conn)
-	cancel()
+	go stop()
 	wantClosed(t, code, stopping.code)
-	select {
-	case err := <-done:
-		if err != nil {
-			t.Errorf("Serve() = %v, want nil", err)
-		}
-	case <-time.After(closeTimeout):
-		t.Error("Serve() did not stop")
-	}
 }
 
 // createMachine adds a machine with its own team, and returns its token and the ID of the team.
-func createMachine(t *testing.T, queries *store.Queries) (string, uuid.UUID) {
+func createMachine(t *testing.T, queries *database.Store) (string, uuid.UUID) {
 	t.Helper()
 	token := rand.Text()
 	user, err := queries.CreateUser(t.Context(), token)
