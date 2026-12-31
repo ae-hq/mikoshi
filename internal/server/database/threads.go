@@ -37,7 +37,7 @@ func (s *Store) Thread(ctx context.Context, person, team, id uuid.UUID, before *
 	if err != nil {
 		return protocol.Thread{}, err
 	}
-	thread := protocol.Thread{ID: id, Teammate: found.Teammate, State: protocol.State(found.State), More: len(rows) > threadPage}
+	thread := protocol.Thread{ID: id, Teammate: found.Teammate, State: protocol.State(found.State), Closed: found.ClosedAt != nil, More: len(rows) > threadPage}
 	rows = rows[:min(len(rows), threadPage)]
 	thread.Messages = make([]protocol.ThreadMessage, len(rows))
 	for i, row := range rows {
@@ -52,4 +52,18 @@ func (s *Store) Thread(ctx context.Context, person, team, id uuid.UUID, before *
 	}
 	slices.Reverse(thread.Messages)
 	return thread, nil
+}
+
+// Close ends a thread for one of its two people, and returns its last messages. No new
+// question can enter it, but the ones it has can still be answered. The error is the same
+// as the one of Thread.
+func (s *Store) Close(ctx context.Context, person, team, id uuid.UUID) (protocol.Thread, error) {
+	closed, err := s.CloseThread(ctx, store.CloseThreadParams{ID: id, TeamID: team, PersonID: person})
+	if err != nil {
+		return protocol.Thread{}, err
+	}
+	if closed == 0 {
+		return protocol.Thread{}, pgx.ErrNoRows
+	}
+	return s.Thread(ctx, person, team, id, nil)
 }

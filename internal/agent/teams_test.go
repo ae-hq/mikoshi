@@ -47,7 +47,7 @@ func TestTeams(t *testing.T) {
 		"not JSON":     {answer: func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("<html>")) }, err: "read the answer"},
 		"endless": {
 			answer: func(w http.ResponseWriter, _ *http.Request) {
-				_, _ = w.Write([]byte(`{"teams":[` + strings.Repeat(" ", 2*maxReadSize) + `]}`))
+				_, _ = w.Write([]byte(`{"teams":[` + strings.Repeat(" ", 2*maxAnswerSize) + `]}`))
 			},
 			err: "read the answer",
 		},

@@ -15,8 +15,8 @@ import (
 type Caller struct {
 	// Session is the Claude Code session that runs the command, or nil for a person.
 	Session *uuid.UUID `json:"session,omitzero"`
-	// Folder is where the command runs. It does not count for a session.
-	Folder string `json:"folder"`
+	// Folder is where a person runs the command. A session has its own.
+	Folder string `json:"folder,omitzero"`
 }
 
 // Place is what a caller works on.

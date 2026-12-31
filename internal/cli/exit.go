@@ -27,6 +27,9 @@ func ExitCodes() []ExitCode {
 		{4, "The folder or the session has no team.", agent.NoTeam},
 		{5, "The server cannot be reached, or refuses the token.", agent.Unreachable},
 		{6, "What the command names does not exist, or this person cannot see it.", agent.NotFound},
+		{7, "The thread is closed.", agent.Closed},
+		{8, "The agent of the teammate refused or failed to answer. The output says why.", agent.NoAnswer},
+		{9, "The question was not sent. The message says why.", agent.Refused},
 	}
 }
 

@@ -90,6 +90,13 @@ func Routes() []Route {
 			Response: exampleThread,
 			handler:  (*server).thread,
 		},
+		{
+			Method:  http.MethodPost,
+			Path:    protocol.ClosePath,
+			Summary: "Closes a thread, for one of its two people.",
+			Details: closeDetails,
+			handler: (*server).closeThread,
+		},
 	}
 }
 

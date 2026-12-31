@@ -98,7 +98,7 @@ func (p *Program) answer(ctx context.Context, id uuid.UUID, known pending) {
 			p.forget(id)
 			return
 		}
-		state, text := p.Answer(ctx, known.question.Body.(protocol.Question))
+		state, text := p.Answer(ctx, id, known.question.Body.(protocol.Question))
 		known.answer = ending(id, state, text)
 		if _, err := protocol.Encode(known.answer); err != nil {
 			slog.Warn("an answer cannot be sent", "question", id, "error", err)

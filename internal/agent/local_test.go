@@ -189,7 +189,22 @@ func TestAThreadWithAnUnknownStateIsRefused(t *testing.T) {
 	}))
 	defer server.Close()
 	program := &Program{ServerURL: server.URL, Token: token}
-	if got, err := program.thread(t.Context(), uuid.New(), uuid.New(), nil); !errors.Is(err, errUnavailable) {
-		t.Errorf("thread() = %+v, %v, want an error", got, err)
+	if got, err := program.Thread(t.Context(), uuid.New(), uuid.New(), nil); !errors.Is(err, errUnavailable) {
+		t.Errorf("Thread() = %+v, %v, want an error", got, err)
 	}
+}
+
+// A question written in the place of a name is not filtered, so it must not leave.
+func TestAnUnknownNameDoesNotLeaveTheMachine(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"teammates":[{"username":"bob","online":true}]}`))
+	}))
+	defer server.Close()
+	place := func(context.Context, Caller) (Place, error) { return Place{Team: protocol.Team{ID: uuid.New()}}, nil }
+	program := &Program{ServerURL: server.URL, Token: token, Place: place}
+	// The program is not connected: a question that leaves would wait until the limit.
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	_, err := program.askFor(ctx, Request{Teammate: "DB_PASSWORD=hunter22 fails, why?", Thread: uuid.New(), Text: "Why?", Wait: 100})
+	wantFailure(t, err, NotFound)
 }

@@ -25,8 +25,7 @@ a question:
 3. That program starts a read-only copy of the teammate's current session.
 4. The copy answers, and the answer goes back the same way.
 
-The teammate's own session is never interrupted. These four steps work, but no
-command asks a question yet.
+The teammate's own session is never interrupted. These four steps already work.
 [Session copies](../contributing/session-copies/) reports the tests behind step 3
 and their limits.
 
@@ -144,7 +143,8 @@ The commands go through the local program, which holds the token, finds the team
 and removes secrets before anything is sent. They reach it through a socket that only
 the owner of the machine can use.
 
-[`team` and `read`](../reference/cli/#mikoshi-team) already work.
+[These commands](../reference/cli/#mikoshi-team) already work. The skill does not exist
+yet.
 
 ## Signing in
 

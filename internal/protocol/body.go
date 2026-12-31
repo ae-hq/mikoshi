@@ -128,6 +128,7 @@ const (
 	CodeUnsupportedVersion Code = "unsupported_version"
 	CodeUnknownTeam        Code = "unknown_team"
 	CodeUnavailableThread  Code = "unavailable_thread"
+	CodeClosedThread       Code = "closed_thread"
 	CodeUnknownTeammate    Code = "unknown_teammate"
 	CodeUnknownQuestion    Code = "unknown_question"
 	CodeRefusedState       Code = "refused_state"
@@ -149,6 +150,7 @@ func Codes() []CodeDescription {
 		{CodeUnsupportedVersion, "The two sides do not use the same version of the protocol."},
 		{CodeUnknownTeam, "The sender is in no team with this ID. The error does not say whether the team exists."},
 		{CodeUnavailableThread, "The ID of the thread cannot be used in this team, or between these two people."},
+		{CodeClosedThread, "The thread is closed, so it takes no new question."},
 		{CodeUnknownTeammate, "Nobody else in the team has this name."},
 		{CodeUnknownQuestion, "The sender takes part in no question with this ID. The error does not say whether the question exists."},
 		{CodeRefusedState, "The question cannot enter this state now, or not from this sender."},

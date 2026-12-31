@@ -25,6 +25,8 @@ const socketName = "connect.sock"
 const (
 	teamPath   = "/team"
 	threadPath = "/thread"
+	askPath    = "/ask"
+	closePath  = "/close"
 
 	// maxRequestSize covers the largest message, once written in JSON.
 	maxRequestSize = 8 * protocol.MaxSize
@@ -40,6 +42,9 @@ const (
 	NoTeam      Kind = "no_team"
 	Unreachable Kind = "unreachable"
 	NotFound    Kind = "not_found"
+	Closed      Kind = "closed_thread"
+	NoAnswer    Kind = "no_answer"
+	Refused     Kind = "refused"
 	Unexpected  Kind = "unexpected"
 )
 
@@ -92,22 +97,25 @@ func (p *Program) serveLocal(ctx context.Context) (wait func(), err error) {
 			return TeamView{}, err
 		}
 		teammates, err := p.teammates(ctx, place.Team.ID)
-		if errors.Is(err, errNotFound) {
-			return TeamView{}, Failure{NoTeam, "The owner of this machine is no longer in the team of this folder. They can choose another one with \"mikoshi use <team>\", in a terminal."}
-		}
-		return TeamView{Team: place.Team, Teammates: teammates}, err
+		return TeamView{Team: place.Team, Teammates: teammates}, explainTeam(err)
 	}))
 	mux.HandleFunc(http.MethodPost+" "+threadPath, handle(func(ctx context.Context, request threadRequest) (protocol.Thread, error) {
 		place, err := p.Place(ctx, request.Caller)
 		if err != nil {
 			return protocol.Thread{}, err
 		}
-		thread, err := p.thread(ctx, place.Team.ID, request.Thread, request.Before)
-		if errors.Is(err, errNotFound) {
-			return protocol.Thread{}, Failure{NotFound, "You take part in no thread with this ID in the team of this folder. Check the ID."}
-		}
-		return thread, err
+		thread, err := p.Thread(ctx, place.Team.ID, request.Thread, request.Before)
+		return thread, explainThread(err)
 	}))
+	mux.HandleFunc(http.MethodPost+" "+closePath, handle(func(ctx context.Context, request threadRequest) (protocol.Thread, error) {
+		place, err := p.Place(ctx, request.Caller)
+		if err != nil {
+			return protocol.Thread{}, err
+		}
+		thread, err := p.closeThread(ctx, place.Team.ID, request.Thread)
+		return thread, explainThread(err)
+	}))
+	mux.HandleFunc(http.MethodPost+" "+askPath, handle(p.askFor))
 	local := &http.Server{
 		Handler: mux, ReadTimeout: localTimeout,
 		BaseContext: func(net.Listener) context.Context { return ctx },
@@ -124,6 +132,20 @@ func (p *Program) serveLocal(ctx context.Context) (wait func(), err error) {
 		<-done
 		stop()
 	}, nil
+}
+
+func explainTeam(err error) error {
+	if errors.Is(err, errNotFound) {
+		return Failure{NoTeam, "The owner of this machine is no longer in the team of this folder. They can choose another one with \"mikoshi use <team>\", in a terminal."}
+	}
+	return err
+}
+
+func explainThread(err error) error {
+	if errors.Is(err, errNotFound) {
+		return Failure{NotFound, "You take part in no thread with this ID in the team of this folder. Check the ID."}
+	}
+	return err
 }
 
 // handle reads the request of a command, and writes its answer or a Failure.

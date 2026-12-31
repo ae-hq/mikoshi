@@ -51,6 +51,28 @@ func (q *Queries) ClaimQuestion(ctx context.Context, arg ClaimQuestionParams) er
 	return err
 }
 
+const closeThread = `-- name: CloseThread :execrows
+update threads set closed_at = coalesce(closed_at, now())
+where threads.id = $1 and threads.team_id = $2 and $3 in (asker_id, answerer_id)
+  and exists (select from team_members where team_members.team_id = threads.team_id and team_members.user_id = $3)
+`
+
+type CloseThreadParams struct {
+	ID       uuid.UUID
+	TeamID   uuid.UUID
+	PersonID uuid.UUID
+}
+
+// CloseThread returns 0 when FindThreadOf would return nothing. Closing a thread twice
+// changes nothing.
+func (q *Queries) CloseThread(ctx context.Context, arg CloseThreadParams) (int64, error) {
+	result, err := q.db.Exec(ctx, closeThread, arg.ID, arg.TeamID, arg.PersonID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const createMessage = `-- name: CreateMessage :execrows
 insert into messages (id, question_id, sender_id, recipient_id, state, parts, created_at)
 values ($1, $2, $3, $4, $5, $6, clock_timestamp())
@@ -181,9 +203,10 @@ func (q *Queries) ExpireQuestions(ctx context.Context, arg ExpireQuestionsParams
 }
 
 const findThread = `-- name: FindThread :one
-select id, team_id, asker_id, answerer_id, created_at, closed_at from threads where id = $1
+select id, team_id, asker_id, answerer_id, created_at, closed_at from threads where id = $1 for share
 `
 
+// FindThread also keeps the thread from being closed until the end of the transaction.
 func (q *Queries) FindThread(ctx context.Context, id uuid.UUID) (Thread, error) {
 	row := q.db.QueryRow(ctx, findThread, id)
 	var i Thread
@@ -199,7 +222,7 @@ func (q *Queries) FindThread(ctx context.Context, id uuid.UUID) (Thread, error) 
 }
 
 const findThreadOf = `-- name: FindThreadOf :one
-select threads.id, teammate.username as teammate, (
+select threads.id, teammate.username as teammate, threads.closed_at, (
   select questions.state from questions where questions.thread_id = threads.id
   order by questions.created_at desc, questions.id desc limit 1
 )::text as state
@@ -220,6 +243,7 @@ type FindThreadOfParams struct {
 type FindThreadOfRow struct {
 	ID       uuid.UUID
 	Teammate string
+	ClosedAt *time.Time
 	State    string
 }
 
@@ -228,7 +252,12 @@ type FindThreadOfRow struct {
 func (q *Queries) FindThreadOf(ctx context.Context, arg FindThreadOfParams) (FindThreadOfRow, error) {
 	row := q.db.QueryRow(ctx, findThreadOf, arg.PersonID, arg.ID, arg.TeamID)
 	var i FindThreadOfRow
-	err := row.Scan(&i.ID, &i.Teammate, &i.State)
+	err := row.Scan(
+		&i.ID,
+		&i.Teammate,
+		&i.ClosedAt,
+		&i.State,
+	)
 	return i, err
 }
 

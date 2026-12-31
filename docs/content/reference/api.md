@@ -148,6 +148,7 @@ Example response:
   "id": "0197a3c4-1b7e-7d02-9a51-c04b8e6f2d17",
   "teammate": "bob",
   "state": "completed",
+  "closed": false,
   "messages": [
     {
       "id": "0197a3c4-1b7e-7d02-9a51-c04b8e6f2d18",
@@ -177,3 +178,12 @@ Example response:
   "more": false
 }
 ```
+
+## POST /api/teams/{team}/threads/{thread}/close
+
+Closes a thread, for one of its two people.
+
+It returns the thread and has the same errors as
+[GET /api/teams/{team}/threads/{thread}](#get-apiteamsteamthreadsthread). A closed thread
+refuses new questions. The ones that it already has can still be answered, and both people
+can still read it. Closing it again changes nothing.

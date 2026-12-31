@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sync"
 	"uuid"
@@ -24,6 +25,11 @@ type Asked struct {
 	last chan protocol.Update
 }
 
+var (
+	errNotCleaned  = errors.New("the secrets of the question cannot be removed")
+	errNotAMessage = errors.New("the question cannot be sent")
+)
+
 // Ask sends a question, without the secrets of the project of a folder, and returns once
 // the server has it. The program must be running. A refusal is a protocol.Error.
 func (p *Program) Ask(ctx context.Context, folder string, question protocol.Question) (*Asked, error) {
@@ -31,14 +37,14 @@ func (p *Program) Ask(ctx context.Context, folder string, question protocol.Ques
 	for i, part := range question.Parts {
 		text, err := privacy.Clean(ctx, folder, part.Text)
 		if err != nil {
-			return nil, fmt.Errorf("remove the secrets of the question: %w", err)
+			return nil, fmt.Errorf("%w: %w", errNotCleaned, err)
 		}
 		parts[i].Text = text
 	}
 	question.Parts = parts
 	message := protocol.New(question)
 	if _, err := protocol.Encode(message); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", errNotAMessage, err)
 	}
 	sent := &Asked{ID: message.ID, program: p, last: make(chan protocol.Update, 1)}
 	p.asked.mu.Lock()

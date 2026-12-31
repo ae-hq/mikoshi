@@ -4,8 +4,9 @@
 insert into threads (id, team_id, asker_id, answerer_id) values ($1, $2, $3, $4)
 on conflict (id) do nothing;
 
+-- FindThread also keeps the thread from being closed until the end of the transaction.
 -- name: FindThread :one
-select * from threads where id = $1;
+select * from threads where id = $1 for share;
 
 -- CreateQuestion returns 0 when a question with this ID is already stored.
 -- name: CreateQuestion :execrows
@@ -114,7 +115,7 @@ order by messages.created_at, messages.id;
 -- FindThreadOf returns a thread of a team to one of its two people, as long as they
 -- are in the team, with the state of its last question.
 -- name: FindThreadOf :one
-select threads.id, teammate.username as teammate, (
+select threads.id, teammate.username as teammate, threads.closed_at, (
   select questions.state from questions where questions.thread_id = threads.id
   order by questions.created_at desc, questions.id desc limit 1
 )::text as state
@@ -145,3 +146,10 @@ where questions.thread_id = @thread_id and messages.state <> 'working' and (
 )
 order by messages.created_at desc, messages.id desc
 limit @count;
+
+-- CloseThread returns 0 when FindThreadOf would return nothing. Closing a thread twice
+-- changes nothing.
+-- name: CloseThread :execrows
+update threads set closed_at = coalesce(closed_at, now())
+where threads.id = @id and threads.team_id = @team_id and @person_id in (asker_id, answerer_id)
+  and exists (select from team_members where team_members.team_id = threads.team_id and team_members.user_id = @person_id);

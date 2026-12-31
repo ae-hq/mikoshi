@@ -121,8 +121,8 @@ func protocolPage(definitions []protocol.Definition, states []protocol.StateDesc
 	fmt.Fprintf(&b, `
 The server and the local program talk with these messages, over the connection of
 [GET /api/connect](../api/#get-apiconnect). The server handles all of
-them. The local program answers the questions it receives, but no command asks one
-yet, its copies never ask for a `+"`detail`"+`, and it sends no `+"`status`"+`.
+them. The local program sends no `+"`status`"+` and no `+"`detail`"+` yet, and its copies never
+ask for one.
 
 ## Format
 

@@ -176,8 +176,8 @@ func wantFiles(t *testing.T, folder string, count int) {
 }
 
 // says answers every question after a delay, and counts them.
-func says(text string, delay time.Duration, count *atomic.Int64) func(context.Context, protocol.Question) (protocol.State, string) {
-	return func(ctx context.Context, _ protocol.Question) (protocol.State, string) {
+func says(text string, delay time.Duration, count *atomic.Int64) func(context.Context, uuid.UUID, protocol.Question) (protocol.State, string) {
+	return func(ctx context.Context, _ uuid.UUID, _ protocol.Question) (protocol.State, string) {
 		count.Add(1)
 		select {
 		case <-time.After(delay):
@@ -307,7 +307,7 @@ func TestACanceledQuestionStops(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		r := newRemote(t, confirm)
 		var ended atomic.Bool
-		stop := r.run(t, &Program{Folder: pending, Answer: func(ctx context.Context, _ protocol.Question) (protocol.State, string) {
+		stop := r.run(t, &Program{Folder: pending, Answer: func(ctx context.Context, _ uuid.UUID, _ protocol.Question) (protocol.State, string) {
 			<-ctx.Done()
 			ended.Store(true)
 			return protocol.StateFailed, "stopped"
@@ -332,7 +332,7 @@ func TestTheProgramWaitsForItsCopiesBeforeItStops(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		r := newRemote(t, confirm)
 		var ended atomic.Bool
-		stop := r.run(t, &Program{Folder: pending, Answer: func(ctx context.Context, _ protocol.Question) (protocol.State, string) {
+		stop := r.run(t, &Program{Folder: pending, Answer: func(ctx context.Context, _ uuid.UUID, _ protocol.Question) (protocol.State, string) {
 			<-ctx.Done()
 			time.Sleep(time.Second)
 			ended.Store(true)
@@ -549,7 +549,7 @@ func TestACancellationDuringTheSaveLeavesNoFile(t *testing.T) {
 	left := 0
 	for attempt := range attempts {
 		answered := make(chan struct{})
-		program := &Program{Folder: folder, Answer: func(context.Context, protocol.Question) (protocol.State, string) {
+		program := &Program{Folder: folder, Answer: func(context.Context, uuid.UUID, protocol.Question) (protocol.State, string) {
 			close(answered)
 			return protocol.StateCompleted, text
 		}}
@@ -660,7 +660,7 @@ func TestAFloodOfMessagesLeavesNothing(t *testing.T) {
 		const questions = 1000
 		r := newRemote(t, confirm)
 		var count, running atomic.Int64
-		stop := r.run(t, &Program{Folder: folder, Answer: func(ctx context.Context, _ protocol.Question) (protocol.State, string) {
+		stop := r.run(t, &Program{Folder: folder, Answer: func(ctx context.Context, _ uuid.UUID, _ protocol.Question) (protocol.State, string) {
 			count.Add(1)
 			running.Add(1)
 			defer running.Add(-1)
