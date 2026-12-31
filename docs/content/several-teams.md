@@ -3,9 +3,9 @@ title: Work with several teams
 description: Link each folder to one team, and know what this does not protect.
 ---
 
-> **Only the links exist for now.** You can choose the team of a folder, but
-> nothing sends questions or statuses yet, and nothing creates the token that the
-> command needs.
+> **This cannot be used yet.** The links work, and the local program follows them
+> when it answers a question. But no command asks one yet, and nothing creates the
+> token that the program needs.
 
 A person can be in several teams, for example one per company. The folder decides
 the team, never the agent. A folder without a link stays outside of Mikoshi.
@@ -53,6 +53,10 @@ began before can be counted for the new team. Close it first.
 
 After you change the team of a folder, start a new session: one that you resume or
 duplicate keeps its past.
+
+A copy that answers for a team cannot read the folders inside its own that are linked
+to another team. When a worktree is inside that folder, what belongs to another team in
+it needs a link of its own for this.
 
 ## What protects the links
 

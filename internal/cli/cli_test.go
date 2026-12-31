@@ -79,7 +79,7 @@ func TestConnectSaysWhatToDoWhenTheTokenIsRefused(t *testing.T) {
 	var stdout bytes.Buffer
 	err := Run(t.Context(), []string{"connect"}, Env{Stdout: &stdout, Getenv: func(name string) string {
 		return map[string]string{"MIKOSHI_SERVER_URL": httpServer.URL, "MIKOSHI_TOKEN": "hidden"}[name]
-	}})
+	}, Home: func() (string, error) { return t.TempDir(), nil }})
 	if !errors.Is(err, agent.ErrTokenRefused) || !strings.Contains(err.Error(), "Set MIKOSHI_TOKEN") {
 		t.Fatalf("Run() = %v, want it to say that the token is refused and what to do", err)
 	}

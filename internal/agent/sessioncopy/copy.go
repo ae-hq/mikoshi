@@ -81,17 +81,23 @@ func NewRunner(timeout time.Duration) *Runner {
 }
 
 // Ask gives a question to a new copy of a session, and returns its answer. It waits
-// while too many copies run. When it returns, the copy has ended, and so have the
+// while too many copies run, and only then chooses the session, because the person
+// continues to work in the meantime. With the session come the folders inside its own
+// that the copy must not read. When it returns, the copy has ended, and so have the
 // processes that it started, unless one left the group of the copy.
-func (r *Runner) Ask(ctx context.Context, original session.Session, question string) (Answer, error) {
+func (r *Runner) Ask(ctx context.Context, choose func(context.Context) (session.Session, []string, error), question string) (Answer, error) {
 	select {
 	case r.slots <- struct{}{}:
 		defer func() { <-r.slots }()
 	case <-ctx.Done():
 		return Answer{}, ctx.Err()
 	}
+	original, hidden, err := choose(ctx)
+	if err != nil {
+		return Answer{}, err
+	}
 	// Claude Code can update itself between two questions.
-	err := checkVersion(ctx, original.Folder)
+	err = checkVersion(ctx, original.Folder)
 	if ctx.Err() != nil {
 		return Answer{}, ctx.Err()
 	}
@@ -101,6 +107,11 @@ func (r *Runner) Ask(ctx context.Context, original session.Session, question str
 	blocked, err := privacy.ReadBlocked(original.Folder)
 	if err != nil {
 		return Answer{}, fmt.Errorf("%w: read the blocked files: %w", ErrFailed, err)
+	}
+	for _, folder := range hidden {
+		if err := blocked.AddFolder(folder); err != nil {
+			return Answer{}, fmt.Errorf("%w: %w", ErrFailed, err)
+		}
 	}
 	options, err := arguments(original, blocked)
 	if err != nil {

@@ -139,7 +139,8 @@ func loadTeams(ctx context.Context, env Env) ([]protocol.Team, error) {
 	if err != nil {
 		return nil, err
 	}
-	teams, err := agent.Program{ServerURL: cfg.ServerURL, Token: cfg.Token}.Teams(ctx)
+	program := agent.Program{ServerURL: cfg.ServerURL, Token: cfg.Token}
+	teams, err := program.Teams(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("read your teams: %w", explainToken(err))
 	}

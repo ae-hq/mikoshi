@@ -9,7 +9,9 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/coder/websocket"
@@ -20,7 +22,10 @@ import (
 
 const (
 	dialTimeout = 15 * time.Second
+	// sendTimeout is for a small message. A large one has more, on a slow network.
 	sendTimeout = 10 * time.Second
+	// frameSize lets the answer to a ping leave between two pieces of a large message.
+	frameSize = 8 * 1024
 
 	// silenceLimit is how long the server can send nothing. It sends a ping every
 	// 30 seconds, so the connection is lost after that.
@@ -37,7 +42,7 @@ const (
 
 // connect opens a connection and keeps it until it ends. It returns how long the
 // connection lasted, and why it ended.
-func (p Program) connect(ctx context.Context) (time.Duration, error) {
+func (p *Program) connect(ctx context.Context) (time.Duration, error) {
 	connection, err := p.dial(ctx)
 	if err != nil {
 		return 0, err
@@ -49,8 +54,7 @@ func (p Program) connect(ctx context.Context) (time.Duration, error) {
 	})
 	defer stop()
 
-	// Canceling a read cuts the connection before the server learns why.
-	err = connection.receive(context.WithoutCancel(ctx))
+	err = p.receive(ctx, connection)
 	return time.Since(start), explain(err)
 }
 
@@ -58,9 +62,11 @@ func (p Program) connect(ctx context.Context) (time.Duration, error) {
 type connection struct {
 	socket *websocket.Conn
 	tcp    net.Conn
+	// writing gives each message its own time, whatever is sent before it.
+	writing sync.Mutex
 }
 
-func (p Program) dial(ctx context.Context) (*connection, error) {
+func (p *Program) dial(ctx context.Context) (*connection, error) {
 	ctx, cancel := context.WithTimeout(ctx, dialTimeout)
 	defer cancel()
 	address, err := url.JoinPath(p.ServerURL, protocol.ConnectPath)
@@ -124,8 +130,12 @@ func explainStatus(response *http.Response) error {
 }
 
 // receive reads messages until the connection ends, and returns why.
-func (c *connection) receive(ctx context.Context) error {
+func (p *Program) receive(program context.Context, c *connection) error {
+	// Canceling a read cuts the connection before the server learns why.
+	ctx := context.WithoutCancel(program)
 	greeted := false
+	detach := func() {}
+	defer func() { detach() }()
 	for {
 		_, data, err := c.socket.Read(ctx)
 		if err != nil {
@@ -133,7 +143,7 @@ func (c *connection) receive(ctx context.Context) error {
 		}
 		message, err := protocol.Decode(data)
 		if refusal, refused := errors.AsType[protocol.Error](err); refused {
-			err := c.send(ctx, refusal)
+			err := c.send(ctx, protocol.New(refusal))
 			if refusal.Code == protocol.CodeUnsupportedVersion {
 				c.close(protocol.CloseUnsupportedVersion, refusal.Message)
 				return ErrUnsupportedVersion
@@ -155,23 +165,53 @@ func (c *connection) receive(ctx context.Context) error {
 			greeted = true
 			slog.Info("connected", "server_version", shorten(body.Build))
 			// The server speaks first, so that the two never wait for each other to read.
-			if err := c.send(ctx, protocol.Hello{Build: version.Get().Version}); err != nil {
+			if err := c.send(ctx, protocol.New(protocol.Hello{Build: version.Get().Version})); err != nil {
 				return err
 			}
+			detach = p.outbox.attach(ctx, c)
+		case protocol.Question, protocol.Detail, protocol.Update:
+			p.take(program, message)
+			if err := c.send(ctx, protocol.New(protocol.Ack{ReplyTo: message.ID})); err != nil {
+				return err
+			}
+		case protocol.Ack:
+			p.outbox.settle(body.ReplyTo, nil)
 		case protocol.Error:
 			slog.Warn("the server refused a message", "code", shorten(string(body.Code)), "message", shorten(body.Message))
+			p.outbox.settle(body.ReplyTo, body)
 		}
 	}
 }
 
-func (c *connection) send(ctx context.Context, body protocol.Body) error {
-	data, err := protocol.Encode(protocol.New(body))
+// send sends a message. After an error, the connection is over.
+func (c *connection) send(ctx context.Context, message protocol.Message) (err error) {
+	defer func() {
+		if err != nil {
+			_ = c.socket.CloseNow()
+		}
+	}()
+	data, err := protocol.Encode(message)
 	if err != nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(ctx, sendTimeout)
+	c.writing.Lock()
+	defer c.writing.Unlock()
+	limit := sendTimeout + time.Duration(len(data)/protocol.SlowestNetwork)*time.Second
+	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
-	return c.socket.Write(ctx, websocket.MessageText, data)
+	if len(data) <= frameSize {
+		return c.socket.Write(ctx, websocket.MessageText, data)
+	}
+	writer, err := c.socket.Writer(ctx, websocket.MessageText)
+	if err != nil {
+		return err
+	}
+	for piece := range slices.Chunk(data, frameSize) {
+		if _, err := writer.Write(piece); err != nil {
+			return err
+		}
+	}
+	return writer.Close()
 }
 
 // close tells the server why the connection ends, and waits a little for it.

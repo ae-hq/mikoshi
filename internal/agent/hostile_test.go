@@ -121,7 +121,7 @@ func raw(t *testing.T, address string, handle func(conn net.Conn)) (s *sockets, 
 	s = &sockets{}
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
-	program := Program{ServerURL: address, Token: token, dialer: func(context.Context, string, string) (net.Conn, error) {
+	program := Program{ServerURL: address, Token: token, Pending: t.TempDir(), dialer: func(context.Context, string, string) (net.Conn, error) {
 		client, server := net.Pipe()
 		context.AfterFunc(t.Context(), func() { _ = server.Close() })
 		go func() {
@@ -250,7 +250,7 @@ func TestABodyThatDripsIsLeft(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), stopAfter)
 			defer cancel()
 			s := &sockets{}
-			program := Program{ServerURL: "http://mikoshi.test", Token: token, dialer: func(context.Context, string, string) (net.Conn, error) {
+			program := Program{ServerURL: "http://mikoshi.test", Token: token, Pending: t.TempDir(), dialer: func(context.Context, string, string) (net.Conn, error) {
 				client, server := net.Pipe()
 				go answering(func(conn net.Conn) {
 					_, _ = io.WriteString(conn, "HTTP/1.1 502 Bad Gateway\r\nContent-Length: 1000\r\n\r\n")
@@ -424,7 +424,7 @@ func TestAnotherVersionStopsTheProgramEvenWhenTheServerLeaves(t *testing.T) {
 	}()
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
-	program := Program{ServerURL: "http://" + listener.Addr().String(), Token: token}
+	program := Program{ServerURL: "http://" + listener.Addr().String(), Token: token, Pending: t.TempDir()}
 	if err := program.Run(ctx); !errors.Is(err, ErrUnsupportedVersion) {
 		t.Errorf("Run() = %v after %d attempts, want %v", err, attempts.Load(), ErrUnsupportedVersion)
 	}
@@ -552,7 +552,7 @@ func TestCancelingAtEveryInstant(t *testing.T) {
 					close(at)
 				}
 			}
-			program := Program{ServerURL: "http://mikoshi.test", Token: token, dialer: func(ctx context.Context, network, address string) (net.Conn, error) {
+			program := Program{ServerURL: "http://mikoshi.test", Token: token, Pending: t.TempDir(), dialer: func(ctx context.Context, network, address string) (net.Conn, error) {
 				conn, err := n.dial(ctx, network, address)
 				if err != nil {
 					return nil, err
@@ -688,7 +688,7 @@ func TestOddServerAddresses(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				ctx, cancel := context.WithCancel(t.Context())
 				defer cancel()
-				program := Program{ServerURL: agent.ServerURL, Token: agent.Token, dialer: func(_ context.Context, _, dialed string) (net.Conn, error) {
+				program := Program{ServerURL: agent.ServerURL, Token: agent.Token, Pending: t.TempDir(), dialer: func(_ context.Context, _, dialed string) (net.Conn, error) {
 					if dialed != want.dial {
 						t.Errorf("dialed %s, want %s", dialed, want.dial)
 					}
@@ -724,7 +724,7 @@ func TestAnInternationalName(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		dialed, hello := make(chan string, 1), make(chan []byte, 1)
-		program := Program{ServerURL: "https://Équipe.example:8443", Token: token, dialer: func(_ context.Context, _, address string) (net.Conn, error) {
+		program := Program{ServerURL: "https://Équipe.example:8443", Token: token, Pending: t.TempDir(), dialer: func(_ context.Context, _, address string) (net.Conn, error) {
 			client, server := net.Pipe()
 			dialed <- address
 			go func() {
@@ -783,7 +783,7 @@ func TestThePasswordOfAProxyIsNotLogged(t *testing.T) {
 			if child {
 				ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
 				defer cancel()
-				if err := (Program{ServerURL: "https://mikoshi.test", Token: token}).Run(ctx); err != nil {
+				if err := (&Program{ServerURL: "https://mikoshi.test", Token: token, Pending: t.TempDir()}).Run(ctx); err != nil {
 					t.Error(err)
 				}
 				return
@@ -882,7 +882,7 @@ func TestTheProgramConnectsThroughAProxyWithTLS(t *testing.T) {
 		x509.SetFallbackRoots(roots)
 		ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
 		defer cancel()
-		if err := (Program{ServerURL: "https://example.com", Token: token}).Run(ctx); err != nil {
+		if err := (&Program{ServerURL: "https://example.com", Token: token, Pending: t.TempDir()}).Run(ctx); err != nil {
 			t.Error(err)
 		}
 		if late := time.Since(deadline(ctx)); late > time.Second {

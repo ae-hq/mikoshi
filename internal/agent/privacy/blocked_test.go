@@ -491,3 +491,23 @@ func TestWellKnownSecretFiles(t *testing.T) {
 		})
 	}
 }
+
+func TestAddFolder(t *testing.T) {
+	for inside, want := range map[string]string{
+		filepath.Join("clients", "blue"): "Read(./clients/blue)",
+		"a (b) [c]*":                     "Read(./a??b???c??)",
+		"!#~":                            "Read(./??~)",
+	} {
+		var blocked Blocked
+		if err := blocked.AddFolder(inside); err != nil || !slices.Equal(blocked.Rules(), []string{want}) {
+			t.Errorf("AddFolder(%q) = %v, %q, want %s", inside, err, blocked.Rules(), want)
+		}
+	}
+	var blocked Blocked
+	if err := blocked.AddFolder("café"); err != nil || len(blocked.Rules()) != 2 {
+		t.Errorf("an accent gives %v, %q, want its two forms", err, blocked.Rules())
+	}
+	if err := blocked.AddFolder(strings.Repeat("a", maxRules)); err == nil {
+		t.Error("a list that is too long is accepted")
+	}
+}

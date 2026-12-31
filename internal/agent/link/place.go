@@ -44,6 +44,8 @@ func (p place) is(other place) bool {
 // places lists the folders whose link applies to a folder, the closest first.
 type places struct {
 	list []place
+	// same is the folder itself, then its place in the repository when it is in a worktree.
+	same []place
 	// problem says why the list stops too early. The links before it still count.
 	problem error
 	// worktree is when the last worktree on the way was created or repaired.
@@ -62,6 +64,7 @@ func placesOf(folder string) (places, error) {
 	seen := map[string]bool{}
 	var add func(folder string)
 	add = func(folder string) {
+		found.same = append(found.same, placeOf(folder))
 		for current := folder; !seen[current] && found.problem == nil; current = filepath.Dir(current) {
 			seen[current] = true
 			here := placeOf(current)

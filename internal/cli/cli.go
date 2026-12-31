@@ -2,16 +2,21 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"io"
 	"net"
+	"path/filepath"
 	"strconv"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/madaagain/mikoshi/internal/agent"
+	"github.com/madaagain/mikoshi/internal/agent/link"
+	"github.com/madaagain/mikoshi/internal/agent/session"
+	"github.com/madaagain/mikoshi/internal/agent/sessioncopy"
 	"github.com/madaagain/mikoshi/internal/config"
 	"github.com/madaagain/mikoshi/internal/server"
 	"github.com/madaagain/mikoshi/internal/server/database"
@@ -57,9 +62,14 @@ func Commands() []Command {
 		},
 		{
 			Name:    "connect",
-			Summary: "Connect this machine to the server.",
+			Summary: "Connect this machine, and answer the questions of your teammates.",
 			Description: "Keeps this machine connected to the server at `MIKOSHI_SERVER_URL` with its `MIKOSHI_TOKEN`, " +
-				"and stops cleanly on Ctrl+C or SIGTERM. It does not answer questions yet.\n\n" +
+				"and stops cleanly on Ctrl+C or SIGTERM, or when its terminal is closed.\n\n" +
+				"While it runs, it answers the questions of your teammates with a read-only copy of your last active Claude Code session, " +
+				"among the ones that work for the team of the question. Without such a session, it refuses the question. " +
+				"`mikoshi use` says which folder works for which team. The copies use the limits of your Claude Code account.\n\n" +
+				"The questions that are not finished are kept in `~/.mikoshi/questions`, and continue when the command starts again. " +
+				"With the same token, the command runs only once on a machine.\n\n" +
 				"When the connection is lost, it connects again by itself, after a delay that grows from one second to one minute. " +
 				"It stops when the server refuses the token, or uses another version of the protocol.",
 			run: connect,
@@ -155,7 +165,22 @@ func connect(ctx context.Context, env Env, _ []string) error {
 	if _, err := fmt.Fprintf(env.Stdout, "Connecting to %s\n", cfg.ServerURL); err != nil {
 		return err
 	}
-	return explainToken(agent.Program{ServerURL: cfg.ServerURL, Token: cfg.Token}.Run(ctx))
+	home, err := env.Home()
+	if err != nil {
+		return fmt.Errorf("find your home folder: %w", err)
+	}
+	answerer := agent.Answerer{
+		Links:    link.In(home),
+		Sessions: session.Finder{ConfigDir: cmp.Or(cfg.ClaudeFolder, filepath.Join(home, ".claude"))},
+		Copies:   sessioncopy.NewRunner(cfg.AnswerTimeout),
+	}
+	program := agent.Program{
+		ServerURL: cfg.ServerURL,
+		Token:     cfg.Token,
+		Answer:    answerer.Answer,
+		Pending:   filepath.Join(home, ".mikoshi", "questions"),
+	}
+	return explainToken(program.Run(ctx))
 }
 
 // explainToken says what to do when the server refuses the token.

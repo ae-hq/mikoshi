@@ -24,7 +24,11 @@ mikoshi migrate
 
 ## mikoshi connect
 
-Keeps this machine connected to the server at `MIKOSHI_SERVER_URL` with its `MIKOSHI_TOKEN`, and stops cleanly on Ctrl+C or SIGTERM. It does not answer questions yet.
+Keeps this machine connected to the server at `MIKOSHI_SERVER_URL` with its `MIKOSHI_TOKEN`, and stops cleanly on Ctrl+C or SIGTERM, or when its terminal is closed.
+
+While it runs, it answers the questions of your teammates with a read-only copy of your last active Claude Code session, among the ones that work for the team of the question. Without such a session, it refuses the question. `mikoshi use` says which folder works for which team. The copies use the limits of your Claude Code account.
+
+The questions that are not finished are kept in `~/.mikoshi/questions`, and continue when the command starts again. With the same token, the command runs only once on a machine.
 
 When the connection is lost, it connects again by itself, after a delay that grows from one second to one minute. It stops when the server refuses the token, or uses another version of the protocol.
 

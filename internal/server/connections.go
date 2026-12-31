@@ -103,7 +103,7 @@ func (c *connection) transfer(size int) time.Duration {
 	if c.arrived.Before(now) {
 		c.arrived = now
 	}
-	c.arrived = c.arrived.Add(time.Duration(size/slowest) * time.Second)
+	c.arrived = c.arrived.Add(time.Duration(size/protocol.SlowestNetwork) * time.Second)
 	return c.arrived.Sub(now)
 }
 

@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -445,5 +446,55 @@ func TestOnlyThePersonCanReadTheLinks(t *testing.T) {
 		if got := info.Mode().Perm(); got != want {
 			t.Errorf("mode of %s = %o, want %o", path, got, want)
 		}
+	}
+}
+
+func TestOtherTeamsIn(t *testing.T) {
+	for name, test := range map[string]struct {
+		setup func(d *disk)
+		want  []string
+	}{
+		"no other link":       {func(d *disk) { d.folder("a/b"); d.use("a", red) }, nil},
+		"the same team":       {func(d *disk) { d.folder("a/b"); d.use("a", red); d.use("a/b", red) }, nil},
+		"a folder next to it": {func(d *disk) { d.folder("a", "a-other"); d.use("a", red); d.use("a-other", blue) }, nil},
+		"the folder itself":   {func(d *disk) { d.folder("a"); d.use("a", blue); d.use("a", red) }, nil},
+		"another team":        {func(d *disk) { d.folder("a/b/c"); d.use("a", red); d.use("a/b/c", blue) }, []string{"b/c"}},
+		"a removed link":      {func(d *disk) { d.folder("a/b"); d.use("a", red); d.use("a/b", blue); d.remove("a/b") }, nil},
+		"a link that changed": {func(d *disk) { d.folder("a/b"); d.use("a", red); d.use("a/b", blue); d.use("a/b", red) }, nil},
+		"linked twice":        {func(d *disk) { d.folder("a/b"); d.use("a", red); d.use("a/b", blue); d.use("a/b", blue) }, []string{"b"}},
+		"a worktree": {func(d *disk) {
+			d.repository("repo")
+			d.git("repo", "worktree", "add", "-q", d.path("a"))
+			d.folder("repo/b", "a/b", "repo/c", "a/c")
+			d.use("repo", red)
+			d.use("repo/b", blue)
+			d.use("repo/c", blue)
+			d.use("a/c", red)
+		}, []string{"b"}},
+		"a worktree with its own link": {func(d *disk) {
+			d.repository("repo")
+			d.git("repo", "worktree", "add", "-q", d.path("a"))
+			d.folder("repo/b", "a/b")
+			d.use("repo/b", blue)
+			d.use("a", red)
+		}, nil},
+		"a missing folder": {func(d *disk) {
+			d.folder("a/b", "c")
+			d.use("a", red)
+			d.use("a/b", blue)
+			d.move("a/b", "c/b")
+		}, []string{"b"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			d := newDisk(t)
+			test.setup(d)
+			got, err := d.links().OtherTeamsIn(d.path("a"), red.ID)
+			for i := range got {
+				got[i] = filepath.ToSlash(got[i])
+			}
+			if err != nil || !slices.Equal(got, test.want) {
+				t.Errorf("OtherTeamsIn() = %q, %v, want %q", got, err, test.want)
+			}
+		})
 	}
 }

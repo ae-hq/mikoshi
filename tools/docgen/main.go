@@ -116,9 +116,9 @@ func protocolPage(definitions []protocol.Definition, states []protocol.StateDesc
 	b.WriteString(header("Protocol", "Every message between the server and the local program.", "internal/protocol"))
 	fmt.Fprintf(&b, `
 The server and the local program talk with these messages, over the connection of
-[GET /api/connect](../api/#get-apiconnect). The server handles all of them. For
-now, the local program only sends `+"`hello` and `error`"+`: it asks nothing and answers
-nothing yet.
+[GET /api/connect](../api/#get-apiconnect). The server handles all of
+them. The local program answers the questions it receives, but no command asks one
+yet, its copies never ask for a `+"`detail`"+`, and it sends no `+"`status`"+`.
 
 ## Format
 
@@ -239,7 +239,7 @@ func blockedFilesPage(groups []privacy.Group) string {
 A copy of a session only reads the folder of that session. In this folder, the files
 below stay blocked, whatever the question says. Claude Code applies these rules
 itself, to its Read, Grep and Glob tools. They are not instructions that a question
-could change. Nothing sends questions to a copy yet.
+could change.
 
 ## Always blocked
 
@@ -302,7 +302,7 @@ func secretFilterPage(formats []privacy.Format) string {
 	fmt.Fprintf(&b, `
 A session knows everything it has read, secrets included, and its copy can repeat
 them. The filter replaces the secrets of a text with `+"`%s`"+`. It runs on the
-machine, before the text leaves it. Nothing sends questions or answers yet.
+machine, on each question and each answer, before the text leaves it.
 
 When the filter fails, for example because a blocked file is too large to be read, the
 text is not sent at all.

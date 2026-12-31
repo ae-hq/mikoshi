@@ -24,6 +24,10 @@ const (
 	// MaxSize is the size in bytes of the largest message, once encoded.
 	MaxSize = 256 * 1024
 
+	// SlowestNetwork is how many bytes must be able to leave each second. A large
+	// message has that long to leave, and so does what waits behind it.
+	SlowestNetwork = 8 * 1024
+
 	// ConnectPath is where the server accepts the connections of machines.
 	ConnectPath = "/api/connect"
 )

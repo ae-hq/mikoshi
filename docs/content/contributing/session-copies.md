@@ -6,7 +6,7 @@ description: How a read-only copy of a Claude Code session answers a question, a
 Mikoshi is planned around one assumption: a copy of a running Claude Code
 session can answer a question without disturbing the original. This page reports
 the experiments that checked it. `internal/agent/sessioncopy` starts a copy and
-returns its answer, but no question reaches it yet.
+returns its answer.
 
 **Decision: go, with limits.** The original stays unchanged and a copy can be
 kept from writing, running commands and calling other tools. But a copy knows
@@ -78,7 +78,7 @@ A version older than the model of the session may answer with another model.
 
 ## Which session is copied
 
-`internal/agent/session` finds the sessions of a machine. Nothing uses it yet.
+`internal/agent/session` finds the sessions of a machine.
 
 It reads the open sessions from `claude agents --json`, which is the
 [supported way](https://code.claude.com/docs/en/agent-view) to do it, and applies

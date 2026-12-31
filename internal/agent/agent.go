@@ -1,6 +1,7 @@
 // Package agent is the local program that runs on each developer's machine.
 //
-// For now, it only keeps the machine connected to the server.
+// It keeps the machine connected to the server, answers the questions of the teammates,
+// and sends the ones of this machine.
 package agent
 
 import (
@@ -11,6 +12,8 @@ import (
 	"math/big"
 	"net"
 	"time"
+
+	"github.com/madaagain/mikoshi/internal/protocol"
 )
 
 const (
@@ -22,6 +25,7 @@ const (
 // These errors end the program, because connecting again would change nothing.
 var (
 	ErrTokenRefused       = errors.New("the server refused the token of this machine, which is unknown or revoked")
+	ErrAlreadyRunning     = errors.New("this program already runs on this machine, with the same token")
 	ErrUnsupportedVersion = errors.New("the server and this program do not use the same version of the protocol, so the older one must be updated")
 )
 
@@ -33,6 +37,16 @@ type Program struct {
 	// ServerURL must use HTTPS outside this machine, because the token goes there.
 	ServerURL string
 	Token     string
+	// Answer answers a question that the machine receives. It returns the final state
+	// of the question, and a text that can leave the machine.
+	Answer func(ctx context.Context, question protocol.Question) (protocol.State, string)
+	// Pending is the folder where the questions wait for their answer, so that a crash
+	// or a restart loses none. Each server and token has its own folder in it.
+	Pending string
+
+	outbox  outbox
+	answers answers
+	asked   asked
 
 	// dialer replaces the network in tests.
 	dialer func(ctx context.Context, network, address string) (net.Conn, error)
@@ -40,7 +54,21 @@ type Program struct {
 
 // Run keeps the machine connected until ctx is canceled. It only returns an
 // error when connecting again is useless.
-func (p Program) Run(ctx context.Context) error {
+func (p *Program) Run(ctx context.Context) error {
+	// Two programs would answer the same questions.
+	unlock, err := lock(p.folder() + ".lock")
+	if errors.Is(err, ErrAlreadyRunning) {
+		return err
+	}
+	if err != nil {
+		slog.Error("the questions that wait cannot be kept on the disk", "error", err)
+	}
+	defer unlock()
+	ctx, cancel := context.WithCancel(ctx)
+	// No copy of a session outlives the program.
+	defer p.answers.work.Wait()
+	defer cancel()
+	p.resume(ctx)
 	wait := minWait
 	for {
 		lasted, err := p.connect(ctx)

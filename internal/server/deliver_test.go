@@ -362,7 +362,7 @@ func TestAMachineThatDisappearsAfterABacklogGoesOfflineInTime(t *testing.T) {
 				takeAll(t, conn, ids)
 				synctest.Wait()
 				go drain(raw) // The network accepts the bytes, and nobody answers.
-				limit := pingInterval + pingTimeout + protocol.MaxSize/slowest*time.Second
+				limit := pingInterval + pingTimeout + protocol.MaxSize/protocol.SlowestNetwork*time.Second
 				if took := h.offlineAfter(time.Hour); took > limit {
 					t.Errorf("offline after %v, want %v at most", took, limit)
 				}
@@ -394,7 +394,7 @@ func TestARevokedMachineCannotStayAfterABacklog(t *testing.T) {
 					}
 				}()
 				h.machines.revoke("bob")
-				limit := pingInterval + pingTimeout + protocol.MaxSize/slowest*time.Second + closeTimeout
+				limit := pingInterval + pingTimeout + protocol.MaxSize/protocol.SlowestNetwork*time.Second + closeTimeout
 				if took := h.offlineAfter(time.Hour); took > limit {
 					t.Errorf("online for %v after its token was revoked, want %v at most", took, limit)
 				}
@@ -464,7 +464,7 @@ func TestALargeMessageAtAnyMomentDoesNotCutASlowMachine(t *testing.T) {
 					if err == nil && test.buffered {
 						conn = newBufferedConn(conn)
 					}
-					return slowConn{conn, slowest}, err
+					return slowConn{conn, protocol.SlowestNetwork}, err
 				}}}
 				conn := dial(t, address, "bob", client)
 				defer func() { _ = conn.CloseNow() }()
