@@ -5,12 +5,14 @@
 package session
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -42,6 +44,11 @@ type Session struct {
 	Name string
 	// LastActivity is the last time that the conversation changed.
 	LastActivity time.Time
+	// Started and FirstFolder say when and where the conversation began, even if it
+	// was closed and resumed since. They are empty when the conversation does not
+	// say it.
+	Started     time.Time
+	FirstFolder string
 }
 
 // Finder finds the sessions of one person.
@@ -51,10 +58,10 @@ type Finder struct {
 	ConfigDir string
 }
 
-// Active returns the session with the latest activity, among those in a folder
-// that accept allows.
-func (f Finder) Active(ctx context.Context, accept func(folder string) bool) (Session, error) {
-	return f.latest(ctx, func(s Session) bool { return accept(s.Folder) })
+// Active returns the session with the latest activity, among those that accept
+// allows.
+func (f Finder) Active(ctx context.Context, accept func(Session) bool) (Session, error) {
+	return f.latest(ctx, accept)
 }
 
 // Find returns the open session with this ID. Claude Code gives it to the
@@ -109,39 +116,90 @@ func (f Finder) open(ctx context.Context) ([]Session, error) {
 		}
 		// A session without a conversation cannot be copied. The copies that
 		// answer questions are in the list too, and this leaves them out.
-		changed, err := lastActivity(projects, id)
+		session := Session{ID: id, Folder: entry.Cwd, Name: entry.Name}
+		err = session.readConversation(projects)
 		if errors.Is(err, errNoConversation) {
 			continue
 		}
 		if err != nil {
 			return nil, err
 		}
-		sessions = append(sessions, Session{ID: id, Folder: entry.Cwd, Name: entry.Name, LastActivity: changed})
+		sessions = append(sessions, session)
 	}
 	return sessions, nil
 }
 
 var errNoConversation = errors.New("this session has no conversation on the disk")
 
-// lastActivity returns when the conversation of a session last changed. The
-// folder is searched in every project, because the way Claude Code names them is
-// not documented.
-func lastActivity(projects string, id uuid.UUID) (time.Time, error) {
+// readConversation finds when the conversation of a session last changed, and how
+// it began. It is searched in every project, because the way Claude Code names
+// their folders is not documented.
+func (s *Session) readConversation(projects string) error {
 	folders, err := os.ReadDir(projects)
 	if err != nil {
-		return time.Time{}, err
+		return err
 	}
-	var latest time.Time
+	unknown := false
 	for _, folder := range folders {
-		info, err := os.Stat(filepath.Join(projects, folder.Name(), id.String()+".jsonl"))
-		if err == nil && info.ModTime().After(latest) {
-			latest = info.ModTime()
+		path := filepath.Join(projects, folder.Name(), s.ID.String()+".jsonl")
+		info, err := os.Stat(path)
+		if err != nil {
+			continue
+		}
+		if info.ModTime().After(s.LastActivity) {
+			s.LastActivity = info.ModTime()
+		}
+		started, first, err := readStart(path)
+		// A conversation that cannot be read must not hide the others.
+		if err != nil || started.IsZero() {
+			unknown = true
+		} else if s.Started.IsZero() || started.Before(s.Started) {
+			s.Started, s.FirstFolder = started, first
 		}
 	}
-	if latest.IsZero() {
-		return time.Time{}, errNoConversation
+	if s.LastActivity.IsZero() {
+		return errNoConversation
 	}
-	return latest, nil
+	if unknown {
+		s.Started, s.FirstFolder = time.Time{}, ""
+	}
+	return nil
+}
+
+// readStart returns the time and the folder of the first message of a
+// conversation, or nothing when it has none. This format is not documented, but
+// "claude agents" only knows when the program started, which is later for a session
+// that was resumed. A duplicated session starts with lines of its own, then repeats
+// the messages of the original: only messages have a folder.
+func readStart(path string) (started time.Time, folder string, err error) {
+	file, err := os.Open(path) //nolint:gosec // The name of the file is a UUID.
+	if err != nil {
+		return time.Time{}, "", err
+	}
+	defer func() { _ = file.Close() }()
+	lines := bufio.NewReader(file)
+	for {
+		line, readErr := lines.ReadBytes('\n')
+		var entry struct {
+			Timestamp time.Time `json:"timestamp"`
+			Cwd       string    `json:"cwd"`
+		}
+		err := json.Unmarshal(line, &entry, jsontext.AllowInvalidUTF8(true))
+		if err == nil && !entry.Timestamp.IsZero() && entry.Cwd != "" {
+			return entry.Timestamp, entry.Cwd, nil
+		}
+		// A damaged line can be the first message, and the next one would give a later
+		// start.
+		if _, damaged := errors.AsType[*jsontext.SyntacticError](err); damaged && len(line) > 0 {
+			return time.Time{}, "", err
+		}
+		if errors.Is(readErr, io.EOF) {
+			return time.Time{}, "", nil
+		}
+		if readErr != nil {
+			return time.Time{}, "", readErr
+		}
+	}
 }
 
 // run returns what a command prints.

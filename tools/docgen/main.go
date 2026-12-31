@@ -82,7 +82,8 @@ func cliPage(commands []cli.Command) string {
 	var b strings.Builder
 	b.WriteString(header("CLI commands", "Every command of the mikoshi binary.", "internal/cli"))
 	for _, command := range commands {
-		fmt.Fprintf(&b, "\n## mikoshi %s\n\n%s\n\n```sh\nmikoshi %s\n```\n", command.Name, command.Description, command.Name)
+		usage := strings.TrimSpace(command.Name + " " + command.Arguments)
+		fmt.Fprintf(&b, "\n## mikoshi %s\n\n%s\n\n```sh\nmikoshi %s\n```\n", command.Name, command.Description, usage)
 	}
 	return b.String()
 }
@@ -209,7 +210,7 @@ func environmentPage(variables []config.Variable) string {
 		}
 		fmt.Fprintf(&b, "| `%s` | %s | %s |\n", variable.Name, value, variable.Description)
 	}
-	b.WriteString("\n`mikoshi connect` also goes through the proxy given by the standard `HTTPS_PROXY`\nand `NO_PROXY` variables.\n")
+	b.WriteString("\n`mikoshi connect` and `mikoshi use` also go through the proxy given by the\nstandard `HTTPS_PROXY` and `NO_PROXY` variables. `mikoshi use` also reads\n`CLAUDE_CODE_SESSION_ID`, which Claude Code gives to its commands, to\nstop an agent from changing a link.\n")
 	return b.String()
 }
 

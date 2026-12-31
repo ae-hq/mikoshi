@@ -63,3 +63,35 @@ func (q *Queries) IsTeamMember(ctx context.Context, arg IsTeamMemberParams) (boo
 	err := row.Scan(&exists)
 	return exists, err
 }
+
+const listTeams = `-- name: ListTeams :many
+select teams.id, teams.name from teams
+join team_members on team_members.team_id = teams.id
+where team_members.user_id = $1
+order by lower(teams.name), teams.id
+`
+
+type ListTeamsRow struct {
+	ID   uuid.UUID
+	Name string
+}
+
+func (q *Queries) ListTeams(ctx context.Context, userID uuid.UUID) ([]ListTeamsRow, error) {
+	rows, err := q.db.Query(ctx, listTeams, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListTeamsRow
+	for rows.Next() {
+		var i ListTeamsRow
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

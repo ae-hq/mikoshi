@@ -8,19 +8,22 @@ import (
 	"net/http/httptest"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/madaagain/mikoshi/internal/version"
 )
 
 func TestEveryRouteWithAnExampleAnswersJSON(t *testing.T) {
-	handler := newServer(nil).handler()
+	handler := newServer(&fakeDatabase{tokens: map[string]uuid.UUID{"alice": uuid.New()}}).handler()
 	for _, route := range Routes() {
 		if route.Response == nil {
 			continue
 		}
 		t.Run(route.Method+" "+route.Path, func(t *testing.T) {
 			response := httptest.NewRecorder()
-			handler.ServeHTTP(response, httptest.NewRequestWithContext(t.Context(), route.Method, route.Path, nil))
+			request := httptest.NewRequestWithContext(t.Context(), route.Method, route.Path, nil)
+			request.Header.Set("Authorization", "Bearer alice")
+			handler.ServeHTTP(response, request)
 			if response.Code != http.StatusOK {
 				t.Errorf("status = %d, want %d", response.Code, http.StatusOK)
 			}

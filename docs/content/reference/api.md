@@ -73,3 +73,26 @@ is cut off without one of them.
 | 4401 | The token was revoked. Connecting again is useless. |
 | 4409 | The same machine opened another connection. |
 | 4426 | The version of the protocol is not supported. |
+
+## GET /api/teams
+
+Lists the teams of the owner of a machine.
+
+The request must carry the token of the machine, like
+[GET /api/connect](#get-apiconnect). It answers 401 when the token is missing,
+unknown or revoked, and 503 when the server cannot read the database.
+
+Two teams can have the same name, so only the ID identifies one.
+
+Example response:
+
+```json
+{
+  "teams": [
+    {
+      "id": "0197a3c2-8d40-7f16-b7c5-2e9f4a6b8d03",
+      "name": "Payments"
+    }
+  ]
+}
+```
