@@ -16,6 +16,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/madaagain/mikoshi/internal/agent/privacy"
 	"github.com/madaagain/mikoshi/internal/agent/session"
 )
 
@@ -58,6 +59,7 @@ func TestAsk(t *testing.T) {
 	out := fakeClaude(t, current, `cat > "$OUT/question"; printf '%s\n' "$@" > "$OUT/arguments"; env > "$OUT/env"; pwd -P > "$OUT/folder"
 echo '`+success+`'`)
 	original := newSession(t)
+	blockContracts(t, original.Folder, "/contracts")
 	question := "/clear `id` $(id) \"q\" 's' \\n $HOME ; | & %s é 😀\n--version\n"
 	got, err := NewRunner(time.Minute).Ask(t.Context(), original, question)
 	if err != nil {
@@ -85,9 +87,33 @@ echo '`+success+`'`)
 	if env := readFile(t, filepath.Join(out, "env")); strings.Contains(env, "s3cret") {
 		t.Errorf("the copy received the token: %s", env)
 	}
+	for _, rule := range []string{`"Read(**/.env)"`, `"Read(**/*.pem)"`, `"Read(./contracts)"`} {
+		if !strings.Contains(arguments[slices.Index(arguments, "--settings")+1], rule) {
+			t.Errorf("arguments = %q, want the rule %s", arguments, rule)
+		}
+	}
 	folder, err := filepath.EvalSymlinks(original.Folder)
 	if got := strings.TrimSpace(readFile(t, filepath.Join(out, "folder"))); err != nil || got != folder {
 		t.Errorf("the copy ran in %s, want %s", got, folder)
+	}
+}
+
+func blockContracts(t *testing.T, folder, pattern string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(folder, privacy.ProjectFile), []byte(pattern+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestNoCopyStartsWithoutTheListOfBlockedFiles(t *testing.T) {
+	out := fakeClaude(t, current, `touch "$OUT/started"; echo '`+success+`'`)
+	original := newSession(t)
+	blockContracts(t, original.Folder, "!.env")
+	if _, err := NewRunner(time.Minute).Ask(t.Context(), original, "Why?"); !errors.Is(err, ErrFailed) || !strings.Contains(err.Error(), "line 1") {
+		t.Errorf("Ask() = %v, want a failure about the line", err)
+	}
+	if exists(filepath.Join(out, "started")) {
+		t.Error("a copy started")
 	}
 }
 

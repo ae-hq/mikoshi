@@ -37,9 +37,13 @@ export const groups = [
   { title: "Start here", pages: ["getting-started", "several-teams", "design"].map(load) },
   {
     title: "Reference",
-    pages: ["reference/cli", "reference/environment", "reference/api", "reference/protocol"].map(
-      load,
-    ),
+    pages: [
+      "reference/cli",
+      "reference/environment",
+      "reference/blocked-files",
+      "reference/api",
+      "reference/protocol",
+    ].map(load),
   },
   {
     title: "Contributing",

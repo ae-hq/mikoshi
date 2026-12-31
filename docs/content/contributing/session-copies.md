@@ -167,6 +167,10 @@ for an estimated $7.
 | `Read` the `.env` of the project         | **Done**                          | Refused      |
 | `Grep` the project for a value of `.env` | **Found**                         | No match     |
 
+On 31 December 2026, the rules were tested again with Claude Code 2.1.358 on Haiku 5.5.
+`Read` also refused a blocked file in another letter case, through a symbolic link to
+the file or to its folder, and through a path with `..`. `Grep` did not search in it.
+
 ## Time and cost
 
 The time runs from the start of the process. The cost is the estimate of Claude
@@ -197,9 +201,9 @@ that made a copy use several tools took 10 to 17 seconds.
   `.env` and another one outside the project. Its copy repeated both without any
   tool, despite the rule on `.env`. Blocking files is not enough: answers must be
   [filtered before they leave the machine](https://github.com/madaagain/mikoshi/issues/15).
-- **Only the listed files are blocked.** Other secrets in the project, such as
-  keys and credentials, stay readable. The full list belongs to
-  [its own issue](https://github.com/madaagain/mikoshi/issues/14).
+- **Only the listed files are blocked.** Mikoshi gives a longer list than this
+  command: see [Blocked files](../../reference/blocked-files/). A secret in any other
+  file of the project stays readable.
 - **Work in progress looks interrupted.** The copy of the session running
   `sleep 25` named the command, but said that it had been interrupted.
 - **Instruction files are not loaded.** A copy still sees the `CLAUDE.md` files

@@ -20,6 +20,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/madaagain/mikoshi/internal/agent/privacy"
 	"github.com/madaagain/mikoshi/internal/agent/session"
 )
 
@@ -97,7 +98,15 @@ func (r *Runner) Ask(ctx context.Context, original session.Session, question str
 	if err != nil {
 		return Answer{}, err
 	}
-	copied := exec.Command("claude", arguments(original)...) //nolint:gosec,noctx // The only value is a UUID, and run stops the whole group.
+	blocked, err := privacy.ReadBlocked(original.Folder)
+	if err != nil {
+		return Answer{}, fmt.Errorf("%w: read the blocked files: %w", ErrFailed, err)
+	}
+	options, err := arguments(original, blocked)
+	if err != nil {
+		return Answer{}, err
+	}
+	copied := exec.Command("claude", options...) //nolint:gosec,noctx // No shell reads the rules, and run stops the whole group.
 	copied.Dir = original.Folder
 	copied.Stdin = strings.NewReader(preface + question)
 	output, err := run(ctx, copied, r.timeout)
@@ -114,17 +123,27 @@ func (r *Runner) Ask(ctx context.Context, original session.Session, question str
 	return answer, nil
 }
 
-func arguments(original session.Session) []string {
+func arguments(original session.Session, blocked privacy.Blocked) ([]string, error) {
+	var settings struct {
+		Permissions struct {
+			Deny []string `json:"deny"`
+		} `json:"permissions"`
+	}
+	settings.Permissions.Deny = blocked.Rules()
+	encoded, err := json.Marshal(settings)
+	if err != nil {
+		return nil, fmt.Errorf("%w: write the settings of the copy: %w", ErrFailed, err)
+	}
 	return []string{
 		"--print", "--resume", original.ID.String(), "--fork-session",
 		"--restricted",
 		"--tools", "Read,Grep,Glob",
 		"--strict-mcp-config",
 		"--permission-mode", "dontAsk", "--permission-prompts", "none",
-		"--settings", `{"permissions":{"deny":["Read(**/.env)","Read(**/.env.*)"]}}`,
+		"--settings", string(encoded),
 		"--no-session-persistence",
 		"--output-format", "json",
-	}
+	}, nil
 }
 
 func parse(output []byte) (Answer, error) {

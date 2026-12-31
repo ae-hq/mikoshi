@@ -14,6 +14,7 @@ import (
 	"strings"
 	"uuid"
 
+	"github.com/madaagain/mikoshi/internal/agent/privacy"
 	"github.com/madaagain/mikoshi/internal/cli"
 	"github.com/madaagain/mikoshi/internal/config"
 	"github.com/madaagain/mikoshi/internal/protocol"
@@ -47,12 +48,13 @@ func main() {
 		log.Fatal(err)
 	}
 	files := map[string]string{
-		contributingPage:                              contributing(string(guide)),
-		filepath.Join(referenceDir, "cli.md"):         cliPage(cli.Commands()),
-		filepath.Join(referenceDir, "api.md"):         api,
-		filepath.Join(referenceDir, "environment.md"): environmentPage(config.Variables()),
-		filepath.Join(referenceDir, "protocol.md"):    messages,
-		".env.example":                                envExample(config.Variables()),
+		contributingPage:                                contributing(string(guide)),
+		filepath.Join(referenceDir, "cli.md"):           cliPage(cli.Commands()),
+		filepath.Join(referenceDir, "api.md"):           api,
+		filepath.Join(referenceDir, "environment.md"):   environmentPage(config.Variables()),
+		filepath.Join(referenceDir, "protocol.md"):      messages,
+		filepath.Join(referenceDir, "blocked-files.md"): blockedFilesPage(privacy.Defaults()),
+		".env.example":                                  envExample(config.Variables()),
 	}
 	for path, content := range files {
 		if err := os.WriteFile(path, []byte(content), filePerm); err != nil {
@@ -227,6 +229,70 @@ func writeFields(b *strings.Builder, prefix string, fields reflect.Type) {
 			writeFields(b, prefix+name+"[].", field.Type.Elem())
 		}
 	}
+}
+
+func blockedFilesPage(groups []privacy.Group) string {
+	var b strings.Builder
+	b.WriteString(header("Blocked files", "What a copy of a session can never read, and how to add your own files.", "internal/agent/privacy"))
+	b.WriteString(`
+A copy of a session only reads the folder of that session. In this folder, the files
+below stay blocked, whatever the question says. Claude Code applies these rules
+itself, to its Read, Grep and Glob tools. They are not instructions that a question
+could change. Nothing sends questions to a copy yet.
+
+## Always blocked
+
+A name matches at any depth and in any letter case. When it is the name of a folder,
+everything in it is blocked. A ` + "`*`" + ` stands for any part of a name, and a ` + "`**`" + ` for any
+number of folders.
+
+| Kind | Files |
+| --- | --- |
+`)
+	for _, group := range groups {
+		fmt.Fprintf(&b, "| %s | `%s` |\n", group.Title, strings.Join(group.Patterns, "`, `"))
+	}
+	fmt.Fprintf(&b, `
+An example without any secret, such as `+"`.env.example`"+`, is blocked too.
+
+A symbolic link that leads to a blocked file or out of the folder is refused, and so
+is a path that leaves the folder with `+"`..`"+`.
+
+## Add your own files
+
+Write a `+"`%[1]s`"+` file at the root of the project, with one pattern per line:
+
+`+"```text"+`
+# Contracts with the banks
+contracts/
+/config/production.yml
+*.sqlite
+`+"```"+`
+
+- A pattern without a slash, or with only one at its end, matches at any depth. The
+  others start from the folder of the file. Claude Code may also block the same name
+  deeper in the project when a pattern is a single name, such as `+"`/contracts`"+`.
+- Blocking a folder blocks everything in it.
+- Only `+"`*`, `**` and `?`"+` are special, and `+"`**`"+` must be alone between two slashes. Write
+  `+"`?`"+` in place of a bracket, a brace, a parenthesis, a colon or a backslash.
+- Nothing can unblock a file: a name that starts with `+"`!`"+` is an error.
+- The file must be a text in UTF-8, of 16 KiB at most.
+- The files in the folder of the session and in all the folders above it count. One in a
+  subfolder does not.
+
+When a line is not understood, no copy starts, because ignoring it would show the
+files that it hides.
+
+## What this does not protect
+
+- **What the session has already read.** A copy knows everything its session knows. If
+  the session has read a blocked file, the copy can repeat it without opening
+  anything.
+- **A secret in another file**, such as a key written in the code.
+- **The same content under another name**: a copy of a blocked file, a hard link to it,
+  or an ordinary file that a blocked link such as `+"`.env`"+` leads to.
+`, privacy.ProjectFile)
+	return b.String()
 }
 
 func environmentPage(variables []config.Variable) string {
