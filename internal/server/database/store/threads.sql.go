@@ -47,7 +47,9 @@ type CreateMessageParams struct {
 
 // CreateMessage returns 0 when a message with this ID is already stored. Such a
 // message must change nothing, so call it before ChangeQuestionState, in the same
-// transaction.
+// transaction. The question refuses the message, and the transaction must be rolled
+// back, when ChangeQuestionState returns 0 or when messages_final_key fails because
+// the question already ended.
 func (q *Queries) CreateMessage(ctx context.Context, arg CreateMessageParams) (int64, error) {
 	result, err := q.db.Exec(ctx, createMessage,
 		arg.ID,

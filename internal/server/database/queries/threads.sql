@@ -14,7 +14,9 @@ where id = @id and state = any(@from_states::text[]);
 
 -- CreateMessage returns 0 when a message with this ID is already stored. Such a
 -- message must change nothing, so call it before ChangeQuestionState, in the same
--- transaction.
+-- transaction. The question refuses the message, and the transaction must be rolled
+-- back, when ChangeQuestionState returns 0 or when messages_final_key fails because
+-- the question already ended.
 -- name: CreateMessage :execrows
 insert into messages (id, question_id, sender_id, state, parts) values ($1, $2, $3, $4, $5)
 on conflict (id) do nothing;

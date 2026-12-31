@@ -394,13 +394,14 @@ func TestAnAgentCanAskForADetail(t *testing.T) {
 	}
 }
 
-func TestAQuestionCanEndWithoutAnAnswer(t *testing.T) {
+func TestSomeMessagesNeedNoPartsOrNoSender(t *testing.T) {
 	f := newFixture(t)
 	empty, err := json.Marshal([]protocol.Part(nil))
 	if err != nil {
 		t.Fatal(err)
 	}
 	for name, message := range map[string]store.CreateMessageParams{
+		"working":                   {SenderID: &f.bob.ID, State: "working", Parts: empty},
 		"canceled without a reason": {SenderID: &f.alice.ID, State: "canceled", Parts: empty},
 		"expired on the server":     {State: "failed", Parts: parts("Nobody answered in time.")},
 	} {
