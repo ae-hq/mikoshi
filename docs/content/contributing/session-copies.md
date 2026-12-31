@@ -200,7 +200,7 @@ that made a copy use several tools took 10 to 17 seconds.
 - **A copy knows what its original has read.** A session read a fake secret in
   `.env` and another one outside the project. Its copy repeated both without any
   tool, despite the rule on `.env`. Blocking files is not enough: answers must be
-  [filtered before they leave the machine](https://github.com/madaagain/mikoshi/issues/15).
+  [filtered before they leave the machine](../../reference/secret-filter/).
 - **Only the listed files are blocked.** Mikoshi gives a longer list than this
   command: see [Blocked files](../../reference/blocked-files/). A secret in any other
   file of the project stays readable.
