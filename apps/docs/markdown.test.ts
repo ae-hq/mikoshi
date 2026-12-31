@@ -44,6 +44,7 @@ test.each([
   ["a missing title", "Text", "description: B", /needs a title/],
   ["HTML", "One<br>two", undefined, /HTML is not supported/],
   ["HTML after a comment", "<!-- note --><b>Important</b>", undefined, /HTML is not supported/],
+  ["HTML between comments", "<!-- a --><b>B</b><!-- c -->", undefined, /HTML is not supported/],
   ["an image", "![A](./a.png)", undefined, /Images are not supported/],
   ["an alert", "> [!WARNING]\n> Careful.", undefined, /Alerts are not supported/],
   ["a heading without text", "##\n\n## Real", undefined, /A heading has no text/],

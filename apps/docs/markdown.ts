@@ -18,9 +18,11 @@ function* walk(node: Nodes): Generator<Nodes> {
   if ("children" in node) for (const child of node.children) yield* walk(child);
 }
 
+const ONLY_COMMENTS = /^\s*(?:<!--(?:(?!-->)[\s\S])*-->\s*)*$/;
+
 /** What GitHub shows and these docs do not. Refused, or it would vanish without a word. */
 function refuse(node: Nodes) {
-  if (node.type === "raw" && node.value.replace(/<!--[\s\S]*?-->/g, "").trim() !== "") {
+  if (node.type === "raw" && !ONLY_COMMENTS.test(node.value)) {
     throw new Error(`HTML is not supported: ${node.value}`);
   }
   if (node.type !== "element") return;
