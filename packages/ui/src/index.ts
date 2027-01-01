@@ -1,6 +1,8 @@
 export { AgentCrowd, type AgentCrowdProps } from "./components/AgentCrowd/AgentCrowd";
 export { AgentFigure, type AgentFigureProps } from "./components/AgentFigure/AgentFigure";
 export { AgentRelay, type AgentRelayProps } from "./components/AgentRelay/AgentRelay";
+export { Alert, type AlertProps } from "./components/Alert/Alert";
+export { Avatar, type AvatarProps } from "./components/Avatar/Avatar";
 export { Badge, type BadgeProps } from "./components/Badge/Badge";
 export { Button, type ButtonProps } from "./components/Button/Button";
 export { ButtonLink, type ButtonLinkProps } from "./components/Button/ButtonLink";
@@ -10,6 +12,7 @@ export { CardDescription, type CardDescriptionProps } from "./components/Card/Ca
 export { CardFooter, type CardFooterProps } from "./components/Card/CardFooter";
 export { CardHeader, type CardHeaderProps } from "./components/Card/CardHeader";
 export { CardTitle, type CardTitleProps } from "./components/Card/CardTitle";
+export { ConfirmDialog, type ConfirmDialogProps } from "./components/ConfirmDialog/ConfirmDialog";
 export { CopyBlock, type CopyBlockProps } from "./components/CopyBlock/CopyBlock";
 export { Dialog, type DialogProps } from "./components/Dialog/Dialog";
 export { DialogClose, type DialogCloseProps } from "./components/Dialog/DialogClose";
@@ -24,8 +27,17 @@ export { DialogTitle, type DialogTitleProps } from "./components/Dialog/DialogTi
 export { DialogTrigger, type DialogTriggerProps } from "./components/Dialog/DialogTrigger";
 export { EmptyState, type EmptyStateProps } from "./components/EmptyState/EmptyState";
 export { ErrorState, type ErrorStateProps } from "./components/ErrorState/ErrorState";
+export { Field, type FieldProps } from "./components/Field/Field";
 export { Icon, type IconProps } from "./components/Icon/Icon";
 export { Input, type InputProps } from "./components/Input/Input";
+export { List, type ListProps } from "./components/List/List";
+export { ListItem, type ListItemProps } from "./components/List/ListItem";
 export { LoadingState, type LoadingStateProps } from "./components/LoadingState/LoadingState";
+export { Menu, type MenuProps } from "./components/Menu/Menu";
+export { MenuChoice, type MenuChoiceProps } from "./components/Menu/MenuChoice";
+export { MenuChoices, type MenuChoicesProps } from "./components/Menu/MenuChoices";
+export { MenuContent, type MenuContentProps } from "./components/Menu/MenuContent";
+export { MenuItem, type MenuItemProps } from "./components/Menu/MenuItem";
+export { MenuTrigger, type MenuTriggerProps } from "./components/Menu/MenuTrigger";
 export { Prose, type ProseProps } from "./components/Prose/Prose";
 export { TextLink, type TextLinkProps } from "./components/TextLink/TextLink";

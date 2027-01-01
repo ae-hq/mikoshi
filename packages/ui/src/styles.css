@@ -15,6 +15,12 @@
   }
 }
 
+/* No bullet. With "none", or rows that are flex boxes, Safari no longer tells screen
+   readers that it is a list. */
+@utility list-plain {
+  list-style-type: "";
+}
+
 /* A text written in Markdown, whose tags cannot have classes. */
 @utility prose {
   @apply flex flex-col gap-5 text-pretty;

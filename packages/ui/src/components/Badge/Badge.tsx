@@ -11,9 +11,9 @@ const badgeVariants = cva(
         neutral: "bg-tint text-foreground",
         brand: "bg-brand-soft text-brand-text",
         outline: "border-line border-border-strong text-foreground",
-        success: "bg-success/16 text-success-text",
-        pending: "bg-pending/18 text-pending-text",
-        danger: "bg-danger/12 text-danger-text",
+        success: "bg-success-soft text-success-text",
+        pending: "bg-pending-soft text-pending-text",
+        danger: "bg-danger-soft text-danger-text",
       },
       dot: {
         true: "before:size-1.5 before:rounded-full before:bg-current",

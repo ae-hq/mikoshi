@@ -20,7 +20,7 @@ The interface stays out of the way, and the characters bring the fun.
 - **The fonts of the system.** Few sizes, medium weights, no decorative font. Titles
   stand out by their size, not by their weight.
 - **Quiet lines.** One pixel, in light gray. Only what floats over the page, such as
-  a dialog, has a shadow.
+  a dialog or a menu, has a shadow.
 - **Round shapes.** Buttons and badges are fully round, cards use 16 px, fields
   10 px and code 6 px.
 - **One main action.** A card or a dialog has two buttons at most, and only one of
@@ -52,7 +52,29 @@ readers use, so what people see and what they hear never differ.
 
 `packages/ui/src/states.css` says what each state does, and the `--state-` tokens
 say how strong it is. Change one there, and every control follows, in these docs
-too. The **States** story shows every control in every state, in both modes.
+too. The **States** and **Menu States** stories show every control in every state, in both modes.
+
+## Which component to use
+
+| To                                                | Use             | Good to know                                                                                                     |
+| ------------------------------------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Ask for a text                                    | `Field`         | It links the label, the help and the error to its `Input`. `Input` alone is for a field without a visible label. |
+| Offer several actions behind one button           | `Menu`          | Put a `MenuItem` for each action. For one or two actions, show the buttons instead.                              |
+| Change one setting among a few                    | `Menu`          | Put a `MenuChoice` for each choice, inside `MenuChoices`.                                                        |
+| Say something about a part of the page            | `Alert`         | Keep it on the page when its state changes, so that screen readers announce it.                                  |
+| Say that a whole page is empty, loading or failed | `EmptyState`    | Or `LoadingState` and `ErrorState`.                                                                              |
+| Show who did something                            | `Avatar`        | Always write the name next to it, because screen readers skip it. Without a picture, it has initials.            |
+| Give a command or a link to copy                  | `CopyBlock`     | It says when the browser refuses.                                                                                |
+| Ask before an action that cannot be undone        | `ConfirmDialog` | It stays open until the action ends. When it fails, people can try again.                                        |
+| Ask or explain anything else above the page       | `Dialog`        |                                                                                                                  |
+| Show several things of the same kind              | `List`          | Each `ListItem` has a title, and can have details, a picture and actions.                                        |
+
+Names can be long and come from people. `Field`, `Menu`, `Alert`, `CopyBlock`,
+`ConfirmDialog` and `List` wrap them. Buttons and badges keep their text on one line, so
+give a button a maximum width, and put the name inside an element with `truncate`.
+
+When a confirmed action removes its own button, such as the one of a row, tell
+`ConfirmDialog` where the focus goes with `focusAfterRemoval`.
 
 ## Movement
 
@@ -68,7 +90,7 @@ nothing moves or grows, and only colors change.
   to words, because screen readers skip it.
 - **Lines** use `border-line`, with `border-border` around cards and
   `border-border-strong` around controls.
-- **Layers** are ordered in the tokens: `z-decoration`, then `z-dialog`. What floats
+- **Layers** are ordered in the tokens: `z-decoration`, `z-dialog`, then `z-menu`. What floats
   uses `shadow-overlay`.
 
 `make check` refuses a component that writes its own hover, line width, layer or
