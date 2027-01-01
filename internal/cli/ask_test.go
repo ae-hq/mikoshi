@@ -60,7 +60,9 @@ func office(t *testing.T, script string) (alice, bob, carol *colleague) {
 		t.Fatal(err)
 	}
 	data := database.NewStore(pool)
-	background(t, func(ctx context.Context) error { return server.Serve(ctx, listener, data, time.Hour) })
+	background(t, func(ctx context.Context) error {
+		return server.Serve(ctx, listener, data, server.Settings{QuestionExpiry: time.Hour})
+	})
 
 	team, err := data.CreateTeam(t.Context(), "Payments")
 	if err != nil {
@@ -69,7 +71,7 @@ func office(t *testing.T, script string) (alice, bob, carol *colleague) {
 	var people []*colleague
 	var sessions []string
 	for _, name := range []string{"alice", "bob", "carol"} {
-		user, err := data.CreateUser(t.Context(), name)
+		user, err := data.CreateUser(t.Context(), store.CreateUserParams{Username: name, Email: name + "@example.com"})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -93,7 +93,15 @@ type Database interface {
 	ListTeams(ctx context.Context, userID uuid.UUID) ([]store.ListTeamsRow, error)
 	IsTeamMember(ctx context.Context, arg store.IsTeamMemberParams) (bool, error)
 	ListTeammates(ctx context.Context, arg store.ListTeammatesParams) ([]store.ListTeammatesRow, error)
-	// These six are described in the database package.
+	// FindSession returns pgx.ErrNoRows when the session is unknown, ended or expired.
+	FindSession(ctx context.Context, tokenHash []byte) (store.User, error)
+	DeleteSession(ctx context.Context, tokenHash []byte) error
+	// The others are described in the database package.
+	FailSignIn(ctx context.Context, browserHash []byte) error
+	StartSignIn(ctx context.Context, signIn database.SignIn) error
+	CheckCode(ctx context.Context, browser, code, session []byte) (username string, err error)
+	NameAccount(ctx context.Context, browser, session []byte, username string) (name string, err error)
+	Forget(ctx context.Context) error
 	Accept(ctx context.Context, from store.Machine, message protocol.Message) (recipient uuid.UUID, err error)
 	Next(ctx context.Context, to store.Machine, takesQuestions bool) (protocol.Message, error)
 	Delivered(ctx context.Context, to store.Machine, message uuid.UUID) error

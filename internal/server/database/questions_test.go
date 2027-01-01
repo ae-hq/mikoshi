@@ -65,7 +65,7 @@ func (o *office) newTeam() uuid.UUID {
 
 func (o *office) join(team uuid.UUID, username string) store.Machine {
 	o.t.Helper()
-	user, err := o.store.CreateUser(o.t.Context(), username)
+	user, err := o.store.CreateUser(o.t.Context(), store.CreateUserParams{Username: username, Email: username + "@example.com"})
 	o.must(err)
 	o.must(o.store.AddTeamMember(o.t.Context(), store.AddTeamMemberParams{TeamID: team, UserID: user.ID, Role: "member"}))
 	return o.machine(user.ID, username)

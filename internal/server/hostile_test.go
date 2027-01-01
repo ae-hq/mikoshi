@@ -190,7 +190,7 @@ func startServe(t *testing.T, database Database) (listener *memorynet.Listener, 
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 	done := make(chan error, 1)
-	go func() { done <- Serve(ctx, listener, database, time.Hour) }()
+	go func() { done <- Serve(ctx, listener, database, Settings{QuestionExpiry: time.Hour}) }()
 	return listener, func() <-chan error { cancel(); return done }
 }
 
@@ -538,7 +538,7 @@ func TestTheLimitCoversEveryFragment(t *testing.T) {
 // connection, which can destroy the close code before the client reads it.
 func TestAnOversizedMessageIsExplainedOverTCP(t *testing.T) {
 	const tries = 20
-	s := newServer(&fakeDatabase{tokens: map[string]uuid.UUID{"alice": uuid.New()}})
+	s := newServer(&fakeDatabase{tokens: map[string]uuid.UUID{"alice": uuid.New()}}, Settings{})
 	httpServer := httptest.NewServer(s.handler())
 	t.Cleanup(func() {
 		s.connections.stop()
@@ -672,7 +672,7 @@ func TestAPingFloodWithoutReading(t *testing.T) {
 func TestAStormOfConnectionsLeavesNothing(t *testing.T) {
 	const workers, rounds = 8, 40
 	machines := &fakeDatabase{tokens: map[string]uuid.UUID{"alice": uuid.New(), "bob": uuid.New()}}
-	s := newServer(machines)
+	s := newServer(machines, Settings{})
 	httpServer := httptest.NewServer(s.handler())
 	t.Cleanup(httpServer.Close)
 	before := runtime.NumGoroutine()
@@ -738,7 +738,7 @@ func TestServeClosesTheConnectionsWhenTheListenerFails(t *testing.T) {
 		listener := failingListener{memorynet.Listen()}
 		done := make(chan error, 1)
 		go func() {
-			done <- Serve(t.Context(), listener, &fakeDatabase{tokens: map[string]uuid.UUID{"alice": uuid.New()}}, time.Hour)
+			done <- Serve(t.Context(), listener, &fakeDatabase{tokens: map[string]uuid.UUID{"alice": uuid.New()}}, Settings{QuestionExpiry: time.Hour})
 		}()
 		raw := pipe(t, listener.Listener)
 		connectRaw(t, raw, "alice")

@@ -108,7 +108,8 @@ jobs:
         run: |
           echo "$GITHUB_SHA" > .commit
           docker build --tag mikoshi .
-          docker run --detach --publish 8080:8080 mikoshi
+          docker run --detach --publish 8080:8080 --env MIKOSHI_PUBLIC_URL=https://mikoshi.example.com \
+            --env MIKOSHI_EMAIL_FROM=login@example.com --env RESEND_API_KEY=none mikoshi
           node scripts/verify-deployment.mjs "$GITHUB_SHA" http://localhost:8080/version http://localhost:8080/docs/version.json
           curl --fail --silent --show-error --output /dev/null http://localhost:8080/
 

@@ -10,13 +10,16 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
 	"uuid"
 
+	"github.com/madaagain/mikoshi/internal/config"
 	"github.com/madaagain/mikoshi/internal/docs"
 	"github.com/madaagain/mikoshi/internal/protocol"
+	"github.com/madaagain/mikoshi/internal/server/email"
 	"github.com/madaagain/mikoshi/internal/version"
 	"github.com/madaagain/mikoshi/internal/web"
 )
@@ -99,6 +102,42 @@ func Routes() []Route {
 			Details: closeDetails,
 			handler: (*server).closeThread,
 		},
+		{
+			Method:  http.MethodPost,
+			Path:    "/api/sign-in",
+			Summary: "Sends a sign-in code to an email address.",
+			Details: startDetails,
+			handler: (*server).startSignIn,
+		},
+		{
+			Method:  http.MethodPost,
+			Path:    "/api/sign-in/code",
+			Summary: "Signs in with a code.",
+			Details: codeDetails,
+			handler: (*server).checkCode,
+		},
+		{
+			Method:  http.MethodPost,
+			Path:    "/api/sign-in/name",
+			Summary: "Creates the account of a newcomer.",
+			Details: nameDetails,
+			handler: (*server).nameAccount,
+		},
+		{
+			Method:   http.MethodGet,
+			Path:     "/api/me",
+			Summary:  "Says who is signed in.",
+			Details:  meDetails,
+			Response: person{Username: "ada"},
+			handler:  (*server).me,
+		},
+		{
+			Method:  http.MethodPost,
+			Path:    "/api/sign-out",
+			Summary: "Ends the session of the browser.",
+			Details: signOutDetails,
+			handler: (*server).signOut,
+		},
 	}
 }
 
@@ -122,13 +161,28 @@ type health struct {
 	Status string `json:"status"`
 }
 
+// Settings is what whoever runs the server decides.
+type Settings struct {
+	// QuestionExpiry is how long a question can stay without an answer.
+	QuestionExpiry time.Duration
+	// PublicURL is where people open the web app.
+	PublicURL url.URL
+	// IsLocal tells that only this machine should reach the server.
+	IsLocal bool
+	// ClientIPHeader is where a reverse proxy writes the address of the visitor. It is
+	// empty without a proxy.
+	ClientIPHeader string
+	Emails         email.Sender
+}
+
 type server struct {
+	settings    Settings
 	database    Database
 	connections connections
 }
 
-func newServer(database Database) *server {
-	return &server{database: database, connections: connections{online: map[uuid.UUID]*connection{}}}
+func newServer(database Database, settings Settings) *server {
+	return &server{settings: settings, database: database, connections: connections{online: map[uuid.UUID]*connection{}}}
 }
 
 // apiPrefix starts the addresses that are never a page of the web app.
@@ -147,9 +201,23 @@ func (s *server) handler() http.Handler {
 		target.HandleFunc(route.Method+" "+route.Path, func(w http.ResponseWriter, r *http.Request) { route.handler(s, w, r) })
 	}
 	mux.Handle(http.MethodGet+" "+docs.Prefix+"/", docs.Handler())
-	mux.Handle(apiPrefix, api)
+	// Browsers send the cookies of a person with the requests of any page. This refuses the
+	// ones of other sites, except to read, which changes nothing.
+	mux.Handle(apiPrefix, http.NewCrossOriginProtection().Handler(s.refuseOutsiders(api)))
 	mux.Handle("/", web.Handler())
 	return mux
+}
+
+// refuseOutsiders protects a local server, whose sign-in codes are in its logs. A tunnel can
+// open it to others by mistake, and a web page can give its own name to this machine.
+func (s *server) refuseOutsiders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if s.settings.IsLocal && !config.IsLoopback(&url.URL{Host: r.Host}) {
+			http.Error(w, "this server is only for its own machine, until it has a public address", http.StatusForbidden)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func (s *server) httpServer() *http.Server {
@@ -161,10 +229,8 @@ func (s *server) httpServer() *http.Server {
 // Serve handles requests on listener until ctx is canceled or listener fails. It
 // then closes the connections of the machines and lets the requests in progress
 // finish.
-//
-// A question without an answer ends after questionExpiry.
-func Serve(ctx context.Context, listener net.Listener, database Database, questionExpiry time.Duration) error {
-	s := newServer(database)
+func Serve(ctx context.Context, listener net.Listener, database Database, settings Settings) error {
+	s := newServer(database, settings)
 	httpServer := s.httpServer()
 
 	failed := make(chan error, 1)
@@ -172,7 +238,7 @@ func Serve(ctx context.Context, listener net.Listener, database Database, questi
 
 	expiryCtx, stopExpiry := context.WithCancel(ctx)
 	var expiry sync.WaitGroup
-	expiry.Go(func() { s.expire(expiryCtx, questionExpiry) })
+	expiry.Go(func() { s.expire(expiryCtx, settings.QuestionExpiry) })
 
 	var failure error
 	select {

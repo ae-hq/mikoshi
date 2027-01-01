@@ -46,9 +46,8 @@ cp .env.example .env
 
 ## Create the database
 
-The server starts without its database, but it needs one to check the token of a
-machine that connects. Nothing creates these tokens yet, so you can skip this
-step. To start Postgres with Docker and create the tables:
+The server starts without its database, but it needs one to sign you in. To start
+Postgres with Docker and create the tables:
 
 ```sh
 make db
@@ -56,6 +55,9 @@ make db
 
 It listens on port 5480 of your machine only. For a Postgres of your own, version
 18 or later, set `DATABASE_URL` and run `mikoshi migrate`.
+
+Then [sign in](../sign-in/) on <http://localhost:5173/sign-in>. On your machine, the
+server sends no email: the code is in its logs, in the terminal of `make dev`.
 
 ## Build the binary
 

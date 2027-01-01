@@ -118,13 +118,15 @@ func (*machines) Next(context.Context, store.Machine, bool) (protocol.Message, e
 
 func (*machines) Expire(context.Context, time.Time) ([]uuid.UUID, error) { return nil, nil }
 
+func (*machines) Forget(context.Context) error { return nil }
+
 // serveMikoshi runs the real server until the returned function stops it.
 func (n *network) serveMikoshi(t *testing.T, machines *machines) (stop func()) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
 	listener := n.listen()
 	done := make(chan error, 1)
-	go func() { done <- server.Serve(ctx, listener, machines, time.Hour) }()
+	go func() { done <- server.Serve(ctx, listener, machines, server.Settings{QuestionExpiry: time.Hour}) }()
 	return func() {
 		cancel()
 		if err := <-done; err != nil {

@@ -35,6 +35,8 @@ const address = "http://mikoshi.test/api/connect"
 
 // fakeDatabase replaces the database in the tests that control the clock.
 type fakeDatabase struct {
+	// What these tests do not call. The accounts are tested with the real database.
+	Database
 	mu     sync.Mutex
 	tokens map[string]uuid.UUID
 	err    error
@@ -68,6 +70,14 @@ func (f *fakeDatabase) FindActiveMachine(_ context.Context, hash []byte) (store.
 	}
 	return store.Machine{}, pgx.ErrNoRows
 }
+
+// FindSession gives the same cookies as tokens.
+func (f *fakeDatabase) FindSession(ctx context.Context, hash []byte) (store.User, error) {
+	machine, err := f.FindActiveMachine(ctx, hash)
+	return store.User{ID: machine.UserID, Username: "ada"}, err
+}
+
+func (f *fakeDatabase) Forget(context.Context) error { return nil }
 
 func (f *fakeDatabase) IsTeamMember(_ context.Context, member store.IsTeamMemberParams) (bool, error) {
 	f.mu.Lock()
@@ -227,7 +237,7 @@ func newHarness(t *testing.T) *harness {
 	t.Helper()
 	machines := &fakeDatabase{tokens: map[string]uuid.UUID{"alice": uuid.New(), "bob": uuid.New()}}
 	h := &harness{
-		t: t, server: newServer(machines), machines: machines,
+		t: t, server: newServer(machines, Settings{}), machines: machines,
 		listener: memorynet.Listen(),
 	}
 	httpServer := h.server.httpServer()
@@ -345,7 +355,7 @@ func status(t *testing.T, handler http.Handler, header http.Header) *httptest.Re
 }
 
 func TestATokenIsRefusedBeforeTheUpgrade(t *testing.T) {
-	handler := newServer(&fakeDatabase{tokens: map[string]uuid.UUID{"alice": uuid.New()}}).handler()
+	handler := newServer(&fakeDatabase{tokens: map[string]uuid.UUID{"alice": uuid.New()}}, Settings{}).handler()
 	tests := map[string][]string{
 		"missing":           nil,
 		"empty":             {""},
@@ -381,7 +391,7 @@ func TestATokenIsRefusedBeforeTheUpgrade(t *testing.T) {
 }
 
 func TestAValidTokenNeedsAWebSocketFromTheSameSite(t *testing.T) {
-	handler := newServer(&fakeDatabase{tokens: map[string]uuid.UUID{"alice": uuid.New()}}).handler()
+	handler := newServer(&fakeDatabase{tokens: map[string]uuid.UUID{"alice": uuid.New()}}, Settings{}).handler()
 	if got := status(t, handler, http.Header{"Authorization": {"bearer alice"}}).Code; got != http.StatusUpgradeRequired {
 		t.Errorf("without an upgrade: status = %d, want 426", got)
 	}
@@ -402,7 +412,7 @@ func TestABrokenDatabaseIsNotARefusal(t *testing.T) {
 	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
 	t.Cleanup(func() { slog.SetDefault(previous) })
 
-	handler := newServer(&fakeDatabase{err: errors.New("connection refused")}).handler()
+	handler := newServer(&fakeDatabase{err: errors.New("connection refused")}, Settings{}).handler()
 	response := status(t, handler, http.Header{"Authorization": {"Bearer s3cret"}})
 	if response.Code != http.StatusServiceUnavailable {
 		t.Errorf("status = %d, want 503", response.Code)
@@ -796,7 +806,7 @@ func serveTCP(t *testing.T, database Database) (address string, stop func()) {
 	}
 	ctx, cancel := context.WithCancel(context.WithoutCancel(t.Context()))
 	done := make(chan error, 1)
-	go func() { done <- Serve(ctx, listener, database, time.Hour) }()
+	go func() { done <- Serve(ctx, listener, database, Settings{QuestionExpiry: time.Hour}) }()
 	stop = sync.OnceFunc(func() {
 		cancel()
 		select {
@@ -847,7 +857,7 @@ func TestServeWithTheDatabase(t *testing.T) {
 func createMachine(t *testing.T, queries *database.Store) (string, uuid.UUID) {
 	t.Helper()
 	token := rand.Text()
-	user, err := queries.CreateUser(t.Context(), token)
+	user, err := queries.CreateUser(t.Context(), store.CreateUserParams{Username: token, Email: strings.ToLower(token) + "@example.com"})
 	if err != nil {
 		t.Fatal(err)
 	}

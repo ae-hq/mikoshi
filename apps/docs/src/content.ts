@@ -34,7 +34,10 @@ export const overview = { ...load("index"), path: "" };
 
 /** Every other page, in the order people should read them. */
 export const groups = [
-  { title: "Start here", pages: ["getting-started", "several-teams", "design"].map(load) },
+  {
+    title: "Start here",
+    pages: ["getting-started", "sign-in", "several-teams", "design"].map(load),
+  },
   {
     title: "Reference",
     pages: [

@@ -20,6 +20,7 @@ import (
 	"github.com/madaagain/mikoshi/internal/config"
 	"github.com/madaagain/mikoshi/internal/server"
 	"github.com/madaagain/mikoshi/internal/server/database"
+	"github.com/madaagain/mikoshi/internal/server/email"
 	"github.com/madaagain/mikoshi/internal/version"
 )
 
@@ -202,14 +203,31 @@ func serve(ctx context.Context, env Env, _ []string) error {
 	}
 	defer pool.Close()
 	var listenConfig net.ListenConfig
-	listener, err := listenConfig.Listen(ctx, "tcp", ":"+strconv.Itoa(int(cfg.Port)))
+	address, emails := reach(cfg)
+	listener, err := listenConfig.Listen(ctx, "tcp", address)
 	if err != nil {
 		return err
 	}
 	if _, err := fmt.Fprintf(env.Stdout, "Listening on http://localhost:%d\n", cfg.Port); err != nil {
 		return err
 	}
-	return server.Serve(ctx, listener, database.NewStore(pool), cfg.QuestionExpiry)
+	return server.Serve(ctx, listener, database.NewStore(pool), server.Settings{
+		QuestionExpiry: cfg.QuestionExpiry, PublicURL: cfg.PublicURL, IsLocal: cfg.IsLocal, ClientIPHeader: cfg.ClientIPHeader, Emails: emails,
+	})
+}
+
+// reach returns the address that the server listens on, and how it sends its emails. The
+// sign-in codes of a local server can be in its logs, so nobody else may ask for one.
+func reach(cfg config.Server) (address string, emails email.Sender) {
+	host := ""
+	if cfg.IsLocal {
+		host = "127.0.0.1"
+	}
+	address = net.JoinHostPort(host, strconv.Itoa(int(cfg.Port)))
+	if cfg.ResendKey == "" {
+		return address, email.Log{}
+	}
+	return address, email.Resend{Key: cfg.ResendKey, From: cfg.EmailFrom}
 }
 
 func connect(ctx context.Context, env Env, _ []string) error {

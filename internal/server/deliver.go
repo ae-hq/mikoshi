@@ -10,7 +10,7 @@ import (
 	"github.com/madaagain/mikoshi/internal/server/database"
 )
 
-// expiryInterval is how often the server looks for the questions that expired.
+// expiryInterval is how often the server looks for what expired.
 const expiryInterval = time.Minute
 
 // deliver sends to a machine the messages that wait for it, one at a time and in
@@ -45,12 +45,14 @@ func (s *server) deliver(ctx context.Context, connection *connection) error {
 	}
 }
 
-// expire ends the questions that nobody answered in time, until ctx is done.
+// expire ends the questions that nobody answered in time, and forgets the old sessions and
+// codes, until ctx is done.
 func (s *server) expire(ctx context.Context, after time.Duration) {
 	ticker := time.NewTicker(expiryInterval)
 	defer ticker.Stop()
 	for {
 		s.expireBefore(ctx, time.Now().Add(-after))
+		s.forget(ctx)
 		select {
 		case <-ctx.Done():
 			return
@@ -74,6 +76,14 @@ func (s *server) expireBefore(ctx context.Context, before time.Time) {
 		for _, asker := range askers {
 			s.connections.wake(asker)
 		}
+	}
+}
+
+func (s *server) forget(ctx context.Context) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), queryTimeout)
+	defer cancel()
+	if err := s.database.Forget(ctx); err != nil {
+		slog.Error("forget the old sessions and codes", "error", err)
 	}
 }
 

@@ -15,6 +15,9 @@ export function TopBar() {
         <ButtonLink variant="ghost" size="sm" href={REPOSITORY}>
           Source
         </ButtonLink>
+        <ButtonLink variant="ghost" size="sm" href="/sign-in">
+          Sign in
+        </ButtonLink>
       </nav>
     </header>
   );

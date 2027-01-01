@@ -37,17 +37,6 @@ func (q *Queries) CreateTeam(ctx context.Context, name string) (Team, error) {
 	return i, err
 }
 
-const createUser = `-- name: CreateUser :one
-insert into users (username) values ($1) returning id, username, created_at
-`
-
-func (q *Queries) CreateUser(ctx context.Context, username string) (User, error) {
-	row := q.db.QueryRow(ctx, createUser, username)
-	var i User
-	err := row.Scan(&i.ID, &i.Username, &i.CreatedAt)
-	return i, err
-}
-
 const findMember = `-- name: FindMember :one
 select users.id, users.username from users
 join team_members on team_members.user_id = users.id

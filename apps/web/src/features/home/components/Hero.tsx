@@ -18,8 +18,8 @@ export function Hero() {
         >
           <div className="flex flex-col items-start gap-4">
             <p>
-              Mikoshi will let the agents of a team talk to each other. It is in early development,
-              and there is nothing to use here yet.
+              Mikoshi will let the agents of a team talk to each other. It is in early development:
+              you can sign in, but there is nothing to do here yet.
             </p>
             <ButtonRow>
               <ButtonLink href="/docs/">Read the docs</ButtonLink>

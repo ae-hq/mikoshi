@@ -42,6 +42,28 @@ type Question struct {
 	AnswererMachineID *uuid.UUID
 }
 
+type Session struct {
+	ID        uuid.UUID
+	UserID    uuid.UUID
+	TokenHash []byte
+	CreatedAt time.Time
+	ExpiresAt time.Time
+}
+
+type SignIn struct {
+	ID          uuid.UUID
+	BrowserHash []byte
+	Email       string
+	Network     string
+	CodeHash    []byte
+	Tries       int32
+	FailedAt    *time.Time
+	CreatedAt   time.Time
+	ExpiresAt   time.Time
+	VerifiedAt  *time.Time
+	UsedAt      *time.Time
+}
+
 type Team struct {
 	ID        uuid.UUID
 	Name      string
@@ -68,4 +90,5 @@ type User struct {
 	ID        uuid.UUID
 	Username  string
 	CreatedAt time.Time
+	Email     string
 }

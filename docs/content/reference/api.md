@@ -187,3 +187,69 @@ It returns the thread and has the same errors as
 [GET /api/teams/{team}/threads/{thread}](#get-apiteamsteamthreadsthread). A closed thread
 refuses new questions. The ones that it already has can still be answered, and both people
 can still read it. Closing it again changes nothing.
+
+## POST /api/sign-in
+
+Sends a sign-in code to an email address.
+
+The body is JSON: `{"email": "ada@example.com"}`. The server sends a code of 8
+digits to this address, and gives a cookie to the browser. The code works for 10 minutes,
+5 times at most, and only with this cookie.
+
+| Status | Meaning |
+| --- | --- |
+| 204 | The code is on its way. The answer is the same when the address has no account. |
+| 400 | This is not an email address. |
+| 403 | The request comes from a web page of another site. |
+| 415 | The body is not JSON. |
+| 429 | In the last hour, this address received 5 codes, or this network asked for 30. |
+| 502 | The email cannot be sent. Try again later. |
+| 503 | The server cannot use the database. Try again later. |
+
+## POST /api/sign-in/code
+
+Signs in with a code.
+
+The body is JSON: `{"code": "12345678"}`. With the cookie of
+[POST /api/sign-in](#post-apisign-in), the right code opens a session for 30 days, in
+another cookie that scripts cannot read.
+
+It returns `{"username": "ada"}`, or `{}` when the address has no account yet. The person
+then has 30 minutes to choose a name with [POST /api/sign-in/name](#post-apisign-inname).
+
+It answers 403 when the code is wrong, expired, already used, tried too many times or
+asked for by another browser, without saying which one it is.
+
+## POST /api/sign-in/name
+
+Creates the account of a newcomer.
+
+The body is JSON: `{"username": "ada"}`. It comes after the right code of an address
+without an account, in the same browser. It creates the account, opens its session, and
+returns the name.
+
+A name has 1 to 32 letters without accents, digits, `-` or `_`, and starts with a letter or a
+digit. Teammates use it to ask something. It answers 400 when the name is not valid, 403
+without the right code, and 409 when someone has this name, even with other capitals.
+
+## GET /api/me
+
+Says who is signed in.
+
+It reads the cookie of the session, and answers 401 when there is none, or when it
+expired.
+
+Example response:
+
+```json
+{
+  "username": "ada"
+}
+```
+
+## POST /api/sign-out
+
+Ends the session of the browser.
+
+It answers 204, even without a session. The cookie stops working everywhere, because the
+server forgets it.

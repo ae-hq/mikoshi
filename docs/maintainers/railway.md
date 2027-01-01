@@ -25,6 +25,20 @@ You need the [Railway CLI](https://docs.railway.com/cli).
 4. In each environment, open the service settings and generate a public domain,
    or add your own. The docs are at `/docs` on that domain.
 
+5. In each environment, give these variables to the service. Without the public address,
+   the server only listens to its own machine and the healthcheck fails.
+
+   | Name                       | Value                                                           |
+   | -------------------------- | --------------------------------------------------------------- |
+   | `DATABASE_URL`             | The address of a Postgres database, version 18 or later         |
+   | `MIKOSHI_PUBLIC_URL`       | The public address of this environment, which starts with https |
+   | `MIKOSHI_EMAIL_FROM`       | The sender of the emails, on a domain verified in Resend        |
+   | `RESEND_API_KEY`           | A Resend key that can only send emails                          |
+   | `MIKOSHI_CLIENT_IP_HEADER` | `X-Real-IP`, where Railway writes the address of the visitor    |
+
+6. Run `mikoshi migrate` with the same `DATABASE_URL` before the first deployment, and
+   after each one that changes the tables.
+
 Do not connect the service to the GitHub repository. Railway would then deploy
 on every push, without waiting for the checks.
 

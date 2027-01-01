@@ -23,11 +23,13 @@ var ErrNoMessage = errors.New("no message is waiting")
 type Store struct {
 	*store.Queries
 	pool *pgxpool.Pool
+	// starting holds one value for each code that is being stored.
+	starting chan struct{}
 }
 
 // NewStore returns the store of a database.
 func NewStore(pool *pgxpool.Pool) *Store {
-	return &Store{Queries: store.New(pool), pool: pool}
+	return &Store{Queries: store.New(pool), pool: pool, starting: make(chan struct{}, maxStarting)}
 }
 
 // Accept stores a question, a detail or an update from a machine, and returns who
