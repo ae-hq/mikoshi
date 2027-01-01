@@ -57,12 +57,13 @@ func (s State) From() []State {
 
 // Final says whether a question ends in this state, which then never changes.
 func (s State) Final() bool {
-	return s.exists() && !slices.ContainsFunc(States(), func(next StateDescription) bool {
+	return s.Exists() && !slices.ContainsFunc(States(), func(next StateDescription) bool {
 		return slices.Contains(next.From, s)
 	})
 }
 
-func (s State) exists() bool {
+// Exists says whether this is one of States.
+func (s State) Exists() bool {
 	return slices.ContainsFunc(States(), func(description StateDescription) bool {
 		return description.State == s
 	})

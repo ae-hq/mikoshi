@@ -141,7 +141,10 @@ commands. A skill tells agents when to use them. An MCP server will only be adde
 if tests show that commands are not enough.
 
 The commands go through the local program, which holds the token, finds the team
-and removes secrets before anything is sent.
+and removes secrets before anything is sent. They reach it through a socket that only
+the owner of the machine can use.
+
+[`team` and `read`](../reference/cli/#mikoshi-team) already work.
 
 ## Signing in
 

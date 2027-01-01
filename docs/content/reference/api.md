@@ -98,3 +98,82 @@ Example response:
   ]
 }
 ```
+
+## GET /api/teams/{team}/teammates
+
+Lists the other people of a team.
+
+The request must carry the token of the machine, like
+[GET /api/teams](#get-apiteams), and has the same errors. It answers 404 when the owner
+of the machine is not in this team, or when there is no such team.
+
+Someone is online when one of their machines is connected. The owner of the machine is
+not in the list.
+
+Example response:
+
+```json
+{
+  "teammates": [
+    {
+      "username": "bob",
+      "online": true
+    },
+    {
+      "username": "carol",
+      "online": false
+    }
+  ]
+}
+```
+
+## GET /api/teams/{team}/threads/{thread}
+
+Returns the messages of a thread to one of its two people.
+
+The request must carry the token of the machine, like
+[GET /api/teams](#get-apiteams), and has the same errors. It answers 404 when the thread
+does not exist, belongs to another team, or is between two other people.
+
+It returns the last 10 messages, the oldest first. When `more` is true, ask for the ones
+before them with `?before=<ID of the oldest message>`. An ID that is not in the thread
+answers 404. The `state` of the thread is the one
+of its last question, and the one of a message is what the message changed. A message
+without `from` comes from the server, which ended the question.
+
+Example response:
+
+```json
+{
+  "id": "0197a3c4-1b7e-7d02-9a51-c04b8e6f2d17",
+  "teammate": "bob",
+  "state": "completed",
+  "messages": [
+    {
+      "id": "0197a3c4-1b7e-7d02-9a51-c04b8e6f2d18",
+      "question": "0197a3c4-1b7e-7d02-9a51-c04b8e6f2d18",
+      "from": "alice",
+      "state": "submitted",
+      "parts": [
+        {
+          "text": "Why 7 retries?"
+        }
+      ],
+      "at": "2026-12-31T09:00:00Z"
+    },
+    {
+      "id": "0197a3c4-5e90-7a3b-8c66-1f2d7b9e4a05",
+      "question": "0197a3c4-1b7e-7d02-9a51-c04b8e6f2d18",
+      "from": "bob",
+      "state": "completed",
+      "parts": [
+        {
+          "text": "The bank asks for it."
+        }
+      ],
+      "at": "2026-12-31T09:00:20Z"
+    }
+  ],
+  "more": false
+}
+```

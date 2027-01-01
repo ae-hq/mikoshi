@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"math/big"
 	"net"
+	"path/filepath"
 	"time"
 
 	"github.com/madaagain/mikoshi/internal/protocol"
@@ -25,7 +26,7 @@ const (
 // These errors end the program, because connecting again would change nothing.
 var (
 	ErrTokenRefused       = errors.New("the server refused the token of this machine, which is unknown or revoked")
-	ErrAlreadyRunning     = errors.New("this program already runs on this machine, with the same token")
+	ErrAlreadyRunning     = errors.New("this program already runs on this machine")
 	ErrUnsupportedVersion = errors.New("the server and this program do not use the same version of the protocol, so the older one must be updated")
 )
 
@@ -40,9 +41,13 @@ type Program struct {
 	// Answer answers a question that the machine receives. It returns the final state
 	// of the question, and a text that can leave the machine.
 	Answer func(ctx context.Context, question protocol.Question) (protocol.State, string)
-	// Pending is the folder where the questions wait for their answer, so that a crash
-	// or a restart loses none. Each server and token has its own folder in it.
-	Pending string
+	// Place finds the team of a command, and the folder of its project. Without it, the
+	// program does not answer the commands of this machine.
+	Place func(ctx context.Context, caller Caller) (Place, error)
+	// Folder is where the program keeps the questions that wait for their answer, so
+	// that a crash or a restart loses none, and where the commands reach it. Only one
+	// program can run with a folder.
+	Folder string
 
 	outbox  outbox
 	answers answers
@@ -56,15 +61,23 @@ type Program struct {
 // error when connecting again is useless.
 func (p *Program) Run(ctx context.Context) error {
 	// Two programs would answer the same questions.
-	unlock, err := lock(p.folder() + ".lock")
+	unlock, err := lock(filepath.Join(p.Folder, "connect.lock"))
 	if errors.Is(err, ErrAlreadyRunning) {
 		return err
 	}
-	if err != nil {
-		slog.Error("the questions that wait cannot be kept on the disk", "error", err)
+	locked := err == nil
+	if !locked {
+		slog.Error("the program cannot use its folder: the questions that wait are not kept, and the commands do not work", "error", err)
 	}
 	defer unlock()
 	ctx, cancel := context.WithCancel(ctx)
+	if p.Place != nil && locked {
+		wait, err := p.serveLocal(ctx)
+		if err != nil {
+			slog.Error("the commands of this machine cannot reach the program", "error", err)
+		}
+		defer wait()
+	}
 	// No copy of a session outlives the program.
 	defer p.answers.work.Wait()
 	defer cancel()

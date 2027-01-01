@@ -111,7 +111,7 @@ func (w *world) person(name string) *person {
 		Sessions: session.Finder{ConfigDir: filepath.Join(p.home, ".claude")},
 		Copies:   sessioncopy.NewRunner(5 * time.Second),
 	}
-	p.program = &Program{ServerURL: w.address, Token: token, Answer: answerer.Answer, Pending: filepath.Join(p.home, ".mikoshi", "questions")}
+	p.program = &Program{ServerURL: w.address, Token: token, Answer: answerer.Answer, Place: answerer.Place, Folder: filepath.Join(p.home, ".mikoshi")}
 	return p
 }
 
@@ -339,9 +339,9 @@ func TestOnlyOneProgramRunsWithAToken(t *testing.T) {
 	pending := t.TempDir()
 	synctest.Test(t, func(t *testing.T) {
 		r := newRemote(t, confirm)
-		stop := r.run(t, &Program{Pending: pending})
+		stop := r.run(t, &Program{Folder: pending})
 		time.Sleep(time.Second)
-		second := &Program{ServerURL: "http://mikoshi.test", Token: token, Pending: pending, dialer: r.dial}
+		second := &Program{ServerURL: "http://mikoshi.test", Token: token, Folder: pending, dialer: r.dial}
 		if err := second.Run(t.Context()); !errors.Is(err, ErrAlreadyRunning) {
 			t.Errorf("Run() = %v, want %v", err, ErrAlreadyRunning)
 		}

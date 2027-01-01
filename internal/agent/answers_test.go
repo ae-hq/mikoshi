@@ -157,7 +157,7 @@ func want(t *testing.T, got []string, want ...string) {
 // ownFolder creates the folder of the program that run starts.
 func ownFolder(t *testing.T, pending string) string {
 	t.Helper()
-	folder := (&Program{ServerURL: "http://mikoshi.test", Token: token, Pending: pending}).folder()
+	folder := (&Program{ServerURL: "http://mikoshi.test", Token: token, Folder: pending}).questions()
 	if err := os.MkdirAll(folder, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +166,7 @@ func ownFolder(t *testing.T, pending string) string {
 
 func wantFiles(t *testing.T, folder string, count int) {
 	t.Helper()
-	files, err := filepath.Glob(filepath.Join(folder, "*", "*"))
+	files, err := filepath.Glob(filepath.Join(folder, "questions", "*", "*"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -192,7 +192,7 @@ func TestAQuestionIsAnsweredOnce(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		r := newRemote(t, confirm)
 		var count atomic.Int64
-		stop := r.run(t, &Program{Answer: says("The bank.", time.Minute, &count), Pending: pending})
+		stop := r.run(t, &Program{Answer: says("The bank.", time.Minute, &count), Folder: pending})
 		defer stop()
 		time.Sleep(time.Second)
 		question := aQuestion()
@@ -223,7 +223,7 @@ func TestAnAnswerSurvivesALostConnection(t *testing.T) {
 			return confirm(message)
 		})
 		var count atomic.Int64
-		stop := r.run(t, &Program{Answer: says("The bank.", time.Minute, &count), Pending: pending})
+		stop := r.run(t, &Program{Answer: says("The bank.", time.Minute, &count), Folder: pending})
 		defer stop()
 		time.Sleep(time.Second)
 		r.send(t, aQuestion())
@@ -259,7 +259,7 @@ func TestAProgramThatStartsAgainContinues(t *testing.T) {
 					return confirm(message)
 				})
 				var count atomic.Int64
-				stop := r.run(t, &Program{Answer: says("The bank.", time.Minute, &count), Pending: pending})
+				stop := r.run(t, &Program{Answer: says("The bank.", time.Minute, &count), Folder: pending})
 				time.Sleep(time.Second)
 				r.send(t, aQuestion())
 				time.Sleep(test.stopsAfter)
@@ -267,7 +267,7 @@ func TestAProgramThatStartsAgainContinues(t *testing.T) {
 				wantFiles(t, pending, 1)
 				r.got()
 				restarted.Store(true)
-				stop = r.run(t, &Program{Answer: says("The bank.", time.Minute, &count), Pending: pending})
+				stop = r.run(t, &Program{Answer: says("The bank.", time.Minute, &count), Folder: pending})
 				defer stop()
 				time.Sleep(2 * time.Minute)
 				if got := r.got(); !slices.Equal(got[len(got)-1:], []string{"completed The bank."}) {
@@ -289,7 +289,7 @@ func TestNoCopyStartsForAQuestionThatHasEnded(t *testing.T) {
 			return protocol.Error{ReplyTo: message.ID, Code: protocol.CodeRefusedState, Message: "it is canceled"}
 		})
 		var count atomic.Int64
-		stop := r.run(t, &Program{Answer: says("The bank.", 0, &count), Pending: pending})
+		stop := r.run(t, &Program{Answer: says("The bank.", 0, &count), Folder: pending})
 		defer stop()
 		time.Sleep(time.Second)
 		r.send(t, aQuestion())
@@ -307,7 +307,7 @@ func TestACanceledQuestionStops(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		r := newRemote(t, confirm)
 		var ended atomic.Bool
-		stop := r.run(t, &Program{Pending: pending, Answer: func(ctx context.Context, _ protocol.Question) (protocol.State, string) {
+		stop := r.run(t, &Program{Folder: pending, Answer: func(ctx context.Context, _ protocol.Question) (protocol.State, string) {
 			<-ctx.Done()
 			ended.Store(true)
 			return protocol.StateFailed, "stopped"
@@ -332,7 +332,7 @@ func TestTheProgramWaitsForItsCopiesBeforeItStops(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		r := newRemote(t, confirm)
 		var ended atomic.Bool
-		stop := r.run(t, &Program{Pending: pending, Answer: func(ctx context.Context, _ protocol.Question) (protocol.State, string) {
+		stop := r.run(t, &Program{Folder: pending, Answer: func(ctx context.Context, _ protocol.Question) (protocol.State, string) {
 			<-ctx.Done()
 			time.Sleep(time.Second)
 			ended.Store(true)
@@ -357,7 +357,7 @@ func TestAnAnswerThatCannotBeSentIsAFailure(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				r := newRemote(t, confirm)
 				var count atomic.Int64
-				stop := r.run(t, &Program{Answer: says(text, 0, &count), Pending: pending})
+				stop := r.run(t, &Program{Answer: says(text, 0, &count), Folder: pending})
 				defer stop()
 				time.Sleep(time.Second)
 				r.send(t, aQuestion())
@@ -373,7 +373,7 @@ func TestALargeAnswerIsSent(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		r := newRemote(t, confirm)
 		var count atomic.Int64
-		stop := r.run(t, &Program{Answer: says(text, 0, &count), Pending: pending})
+		stop := r.run(t, &Program{Answer: says(text, 0, &count), Folder: pending})
 		defer stop()
 		time.Sleep(time.Second)
 		r.send(t, aQuestion())
@@ -405,7 +405,7 @@ func TestTheFilesOfTheLastRunAreNotTrusted(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		r := newRemote(t, confirm)
 		var count atomic.Int64
-		stop := r.run(t, &Program{Answer: says("The bank.", 0, &count), Pending: pending})
+		stop := r.run(t, &Program{Answer: says("The bank.", 0, &count), Folder: pending})
 		defer stop()
 		time.Sleep(time.Minute)
 		lost := "failed The program of this person restarted and lost the question. Ask it again."
@@ -422,7 +422,7 @@ func TestAQuestionWithoutADiskIsStillAnswered(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		r := newRemote(t, confirm)
 		var count atomic.Int64
-		stop := r.run(t, &Program{Answer: says("The bank.", 0, &count), Pending: file})
+		stop := r.run(t, &Program{Answer: says("The bank.", 0, &count), Folder: file})
 		defer stop()
 		time.Sleep(time.Second)
 		r.send(t, aQuestion())
@@ -491,7 +491,7 @@ func TestAnAnswerDoesNotGoToAnotherServer(t *testing.T) {
 		run := func(r *remote, server, token string) {
 			ctx, cancel := context.WithCancel(t.Context())
 			done := make(chan error, 1)
-			program := &Program{ServerURL: server, Token: token, Answer: says("The bank.", 0, &count), Pending: pending, dialer: r.dial}
+			program := &Program{ServerURL: server, Token: token, Answer: says("The bank.", 0, &count), Folder: pending, dialer: r.dial}
 			go func() { done <- program.Run(ctx) }()
 			time.Sleep(time.Second)
 			if r == first && !back.Load() {
@@ -518,7 +518,7 @@ func TestAnAnswerDoesNotGoToAnotherServer(t *testing.T) {
 func TestARequestForADetailDoesNotHideTheEnd(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		r := newRemote(t, confirm)
-		program := &Program{Pending: t.TempDir()}
+		program := &Program{Folder: t.TempDir()}
 		stop := r.run(t, program)
 		defer stop()
 		time.Sleep(time.Second)
@@ -549,7 +549,7 @@ func TestACancellationDuringTheSaveLeavesNoFile(t *testing.T) {
 	left := 0
 	for attempt := range attempts {
 		answered := make(chan struct{})
-		program := &Program{Pending: folder, Answer: func(context.Context, protocol.Question) (protocol.State, string) {
+		program := &Program{Folder: folder, Answer: func(context.Context, protocol.Question) (protocol.State, string) {
 			close(answered)
 			return protocol.StateCompleted, text
 		}}
@@ -567,7 +567,7 @@ func TestACancellationDuringTheSaveLeavesNoFile(t *testing.T) {
 		time.Sleep(time.Duration(attempt%30) * 50 * time.Microsecond)
 		program.cancel(question.ID)
 		program.answers.work.Wait()
-		if _, err := os.Stat(filepath.Join(program.folder(), fileOf(question.ID))); err == nil {
+		if _, err := os.Stat(filepath.Join(program.questions(), fileOf(question.ID))); err == nil {
 			left++
 		}
 	}
@@ -597,7 +597,7 @@ func TestAnUnfinishedFileDoesNotStay(t *testing.T) {
 				})
 				var count atomic.Int64
 				for range 2 {
-					stop := r.run(t, &Program{Answer: says("The bank.", 0, &count), Pending: folder})
+					stop := r.run(t, &Program{Answer: says("The bank.", 0, &count), Folder: folder})
 					time.Sleep(time.Minute)
 					stop()
 				}
@@ -633,13 +633,13 @@ func TestAnAnswerAtTheLimitIsTheSameAfterARestart(t *testing.T) {
 			return confirm(message)
 		})
 		var count atomic.Int64
-		stop := r.run(t, &Program{Answer: says(text, 0, &count), Pending: folder})
+		stop := r.run(t, &Program{Answer: says(text, 0, &count), Folder: folder})
 		time.Sleep(time.Second)
 		r.send(t, aQuestion())
 		time.Sleep(time.Second)
 		stop()
 		restarted.Store(true)
-		stop = r.run(t, &Program{Answer: says("another", 0, &count), Pending: folder})
+		stop = r.run(t, &Program{Answer: says("another", 0, &count), Folder: folder})
 		defer stop()
 		time.Sleep(time.Minute)
 		mu.Lock()
@@ -660,7 +660,7 @@ func TestAFloodOfMessagesLeavesNothing(t *testing.T) {
 		const questions = 1000
 		r := newRemote(t, confirm)
 		var count, running atomic.Int64
-		stop := r.run(t, &Program{Pending: folder, Answer: func(ctx context.Context, _ protocol.Question) (protocol.State, string) {
+		stop := r.run(t, &Program{Folder: folder, Answer: func(ctx context.Context, _ protocol.Question) (protocol.State, string) {
 			count.Add(1)
 			running.Add(1)
 			defer running.Add(-1)
@@ -708,7 +708,7 @@ func TestAFloodOfMessagesLeavesNothing(t *testing.T) {
 
 func TestTheFolderOfTheQuestions(t *testing.T) {
 	folder := func(server, token string) string {
-		return (&Program{ServerURL: server, Token: token, Pending: "questions"}).folder()
+		return (&Program{ServerURL: server, Token: token, Folder: "questions"}).questions()
 	}
 	first := folder("https://mikoshi.test", "a")
 	if got := folder("https://mikoshi.test/", "a"); got != first {
@@ -737,7 +737,7 @@ func TestAcceptedQuestionsStayAcceptedAfterARestart(t *testing.T) {
 		late := aQuestion()
 		time.Sleep(time.Second)
 		var count atomic.Int64
-		program := func() *Program { return &Program{Answer: says("The bank.", time.Second, &count), Pending: pending} }
+		program := func() *Program { return &Program{Answer: says("The bank.", time.Second, &count), Folder: pending} }
 		stop := r.run(t, program())
 		time.Sleep(time.Second)
 		for range maxPending {

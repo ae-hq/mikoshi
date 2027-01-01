@@ -240,3 +240,14 @@ func (c *connections) wait(ctx context.Context) {
 	case <-ctx.Done():
 	}
 }
+
+// people returns who has a machine online.
+func (c *connections) people() map[uuid.UUID]bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	online := map[uuid.UUID]bool{}
+	for _, connection := range c.online {
+		online[connection.machine.UserID] = true
+	}
+	return online
+}

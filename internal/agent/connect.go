@@ -119,6 +119,8 @@ func (p *Program) dial(ctx context.Context) (*connection, error) {
 // refuseRedirect keeps the token from another server, or from a request without TLS.
 func refuseRedirect(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 
+var errUnavailable = errors.New("the server gave no usable answer")
+
 // explainStatus turns a response that is not the expected one into an error.
 func explainStatus(response *http.Response) error {
 	// Something in front of the server, such as a proxy, can also answer 401.
@@ -126,7 +128,7 @@ func explainStatus(response *http.Response) error {
 	if response.StatusCode == http.StatusUnauthorized && strings.EqualFold(scheme, "Bearer") {
 		return ErrTokenRefused
 	}
-	return fmt.Errorf("the server answered %d %s", response.StatusCode, http.StatusText(response.StatusCode))
+	return fmt.Errorf("%w: %d %s", errUnavailable, response.StatusCode, http.StatusText(response.StatusCode))
 }
 
 // receive reads messages until the connection ends, and returns why.

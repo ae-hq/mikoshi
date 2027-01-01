@@ -110,3 +110,38 @@ select messages.* from messages
 join questions on questions.id = messages.question_id
 where questions.thread_id = $1
 order by messages.created_at, messages.id;
+
+-- FindThreadOf returns a thread of a team to one of its two people, as long as they
+-- are in the team, with the state of its last question.
+-- name: FindThreadOf :one
+select threads.id, teammate.username as teammate, (
+  select questions.state from questions where questions.thread_id = threads.id
+  order by questions.created_at desc, questions.id desc limit 1
+)::text as state
+from threads
+join team_members on team_members.team_id = threads.team_id and team_members.user_id = @person_id
+join users teammate on teammate.id = case threads.asker_id
+  when @person_id then threads.answerer_id else threads.asker_id
+end
+where threads.id = @id and threads.team_id = @team_id and @person_id in (threads.asker_id, threads.answerer_id);
+
+-- name: IsInThread :one
+select exists (
+  select from messages join questions on questions.id = messages.question_id
+  where messages.id = @id and questions.thread_id = @thread_id
+);
+
+-- ListLastMessages returns the last messages of a thread, the newest first, or the
+-- ones before a message. The start of the work on a question says nothing to a reader.
+-- name: ListLastMessages :many
+select messages.id, messages.question_id, sender.username as sender, messages.state, messages.parts, messages.created_at
+from messages
+join questions on questions.id = messages.question_id
+left join users sender on sender.id = messages.sender_id
+where questions.thread_id = @thread_id and messages.state <> 'working' and (
+  sqlc.narg(before)::uuid is null or (messages.created_at, messages.id) < (
+    select older.created_at, older.id from messages older where older.id = sqlc.narg(before)
+  )
+)
+order by messages.created_at desc, messages.id desc
+limit @count;

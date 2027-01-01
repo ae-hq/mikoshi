@@ -213,7 +213,7 @@ func (u Update) validateState() error {
 	case StateWorking, StateCanceled:
 		return validateParts(u.Parts)
 	}
-	if !u.State.exists() {
+	if !u.State.Exists() {
 		return errors.New("state does not exist")
 	}
 	return requiredParts(u.Parts)

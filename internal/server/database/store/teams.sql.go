@@ -110,6 +110,44 @@ func (q *Queries) IsTeamMember(ctx context.Context, arg IsTeamMemberParams) (boo
 	return exists, err
 }
 
+const listTeammates = `-- name: ListTeammates :many
+select users.id, users.username from users
+join team_members on team_members.user_id = users.id
+where team_members.team_id = $1 and users.id <> $2
+order by lower(users.username)
+`
+
+type ListTeammatesParams struct {
+	TeamID   uuid.UUID
+	PersonID uuid.UUID
+}
+
+type ListTeammatesRow struct {
+	ID       uuid.UUID
+	Username string
+}
+
+// ListTeammates returns the other members of a team.
+func (q *Queries) ListTeammates(ctx context.Context, arg ListTeammatesParams) ([]ListTeammatesRow, error) {
+	rows, err := q.db.Query(ctx, listTeammates, arg.TeamID, arg.PersonID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListTeammatesRow
+	for rows.Next() {
+		var i ListTeammatesRow
+		if err := rows.Scan(&i.ID, &i.Username); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTeams = `-- name: ListTeams :many
 select teams.id, teams.name from teams
 join team_members on team_members.team_id = teams.id

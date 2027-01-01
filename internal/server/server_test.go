@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -14,14 +15,16 @@ import (
 )
 
 func TestEveryRouteWithAnExampleAnswersJSON(t *testing.T) {
-	handler := newServer(&fakeDatabase{tokens: map[string]uuid.UUID{"alice": uuid.New()}}).handler()
+	database := &fakeDatabase{tokens: map[string]uuid.UUID{"alice": uuid.New()}}
+	names := strings.NewReplacer("{team}", database.join("alice").String(), "{thread}", uuid.New().String())
+	handler := newServer(database).handler()
 	for _, route := range Routes() {
 		if route.Response == nil {
 			continue
 		}
 		t.Run(route.Method+" "+route.Path, func(t *testing.T) {
 			response := httptest.NewRecorder()
-			request := httptest.NewRequestWithContext(t.Context(), route.Method, route.Path, nil)
+			request := httptest.NewRequestWithContext(t.Context(), route.Method, names.Replace(route.Path), nil)
 			request.Header.Set("Authorization", "Bearer alice")
 			handler.ServeHTTP(response, request)
 			if response.Code != http.StatusOK {

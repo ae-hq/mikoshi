@@ -64,7 +64,11 @@ const claudeSession = "CLAUDE_CODE_SESSION_ID"
 const claudeFolder = "CLAUDE_CONFIG_DIR"
 
 // RunByAgent tells whether an agent runs this command.
-func RunByAgent(getenv func(string) string) bool { return getenv(claudeSession) != "" }
+func RunByAgent(getenv func(string) string) bool { return Session(getenv) != "" }
+
+// Session returns the ID of the Claude Code session that runs this command, or nothing
+// when a person does.
+func Session(getenv func(string) string) string { return getenv(claudeSession) }
 
 // Variables lists every environment variable Mikoshi reads.
 func Variables() []Variable {
