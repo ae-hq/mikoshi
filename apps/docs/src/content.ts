@@ -41,6 +41,7 @@ export const groups = [
       "reference/cli",
       "reference/environment",
       "reference/blocked-files",
+      "reference/secret-filter",
       "reference/api",
       "reference/protocol",
     ].map(load),

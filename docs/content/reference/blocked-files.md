@@ -60,7 +60,7 @@ files that it hides.
 
 - **What the session has already read.** A copy knows everything its session knows. If
   the session has read a blocked file, the copy can repeat it without opening
-  anything.
+  anything. The [filter of secrets](../secret-filter/) exists for this.
 - **A secret in another file**, such as a key written in the code.
 - **The same content under another name**: a copy of a blocked file, a hard link to it,
   or an ordinary file that a blocked link such as `.env` leads to.

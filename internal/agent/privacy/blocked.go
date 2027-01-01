@@ -124,15 +124,18 @@ func ReadBlocked(folder string) (Blocked, error) {
 // add keeps what is left of a pattern once the path that leads to the folder is
 // removed from it.
 func (b *Blocked) add(seen map[string]bool, pattern string, below []string) {
-	for _, left := range remainders(split(pattern), below) {
-		name := strings.Join(left, "/")
+	for _, left := range remainders(names(split(pattern)), names(below)) {
+		segments := make([]string, len(left))
+		for i, segment := range left {
+			segments[i] = segment.text
+		}
 		switch {
 		case len(left) == 0: // The folder itself is blocked.
-			name = "**"
-		case left[0] != "**":
-			name = "./" + name // Otherwise, "~" would be the home folder.
+			segments = []string{"**"}
+		case left[0].text != "**":
+			segments = append([]string{"."}, segments...) // Otherwise, "~" would be the home folder.
 		}
-		written := forms(name)
+		written := forms(segments)
 		if written == nil {
 			b.size = maxRules + 1
 			return
@@ -151,9 +154,9 @@ func (b *Blocked) add(seen map[string]bool, pattern string, below []string) {
 // forms returns the ways to write a path: the same accent can be one character or two,
 // and each folder of a disk can use its own way. Claude Code sees different names.
 // It returns nothing when there are too many.
-func forms(name string) []string {
+func forms(segments []string) []string {
 	var paths []string
-	for i, segment := range strings.Split(name, "/") {
+	for i, segment := range segments {
 		ways := []string{segment}
 		for _, form := range []norm.Form{norm.NFC, norm.NFD} {
 			if way := form.String(segment); !slices.Contains(ways, way) {
@@ -185,17 +188,17 @@ func (b Blocked) Rules() []string { return b.rules }
 // remainders matches the start of a pattern with a whole path, and returns every way
 // to continue. An empty one means that the pattern matches the path or a folder above
 // it.
-func remainders(pattern, below []string) [][]string {
+func remainders(pattern, below []name) [][]name {
 	// Each position is what is left of the pattern. Following all of them at once stays
 	// fast, whatever the pattern.
 	positions := make([]bool, len(pattern)+1)
 	reach := func(positions []bool, i int) {
-		for positions[i] = true; i < len(pattern) && pattern[i] == "**"; i++ {
+		for positions[i] = true; i < len(pattern) && pattern[i].text == "**"; i++ {
 			positions[i+1] = true // It can cover no folder.
 		}
 	}
 	reach(positions, 0)
-	for _, name := range below {
+	for _, folder := range below {
 		if positions[len(pattern)] {
 			break
 		}
@@ -204,42 +207,62 @@ func remainders(pattern, below []string) [][]string {
 			if !positions[i] {
 				continue
 			}
-			if segment == "**" {
+			if segment.text == "**" {
 				reach(next, i)
 				continue
 			}
-			if same(segment, name) {
+			if segment.matches(folder) {
 				reach(next, i+1)
 			}
 		}
 		positions = next
 	}
 	if positions[len(pattern)] {
-		return [][]string{nil}
+		return [][]name{nil}
 	}
-	var left [][]string
+	var left [][]name
 	for i := range pattern {
 		// What follows a "**" is already covered by it.
-		if positions[i] && (i == 0 || pattern[i-1] != "**" || !positions[i-1]) {
+		if positions[i] && (i == 0 || pattern[i-1].text != "**" || !positions[i-1]) {
 			left = append(left, pattern[i:])
 		}
 	}
 	return left
 }
 
-// same matches a name as the disks of most laptops do, without the letter case and the
-// form of the accents. The patterns are checked when they are read.
-func same(pattern, name string) bool {
-	pattern, name = norm.NFC.String(pattern), norm.NFC.String(name)
-	if matched, _ := path.Match(strings.ToLower(pattern), strings.ToLower(name)); matched {
+// name is a part of a path or of a pattern. The other fields compare it as the disks of
+// most laptops do, without the letter case and the form of the accents.
+type name struct {
+	text, lower, folded string
+}
+
+func newName(text string) name {
+	composed := norm.NFC.String(text)
+	return name{text, strings.ToLower(composed), cases.Fold().String(composed)}
+}
+
+// matches says if a name is the one of a pattern, which was checked when it was read.
+func (pattern name) matches(other name) bool {
+	if matched, _ := path.Match(pattern.lower, other.lower); matched {
 		return true
 	}
-	matched, _ := path.Match(cases.Fold().String(pattern), cases.Fold().String(name))
+	if pattern.lower == pattern.folded && other.lower == other.folded {
+		return false
+	}
+	matched, _ := path.Match(pattern.folded, other.folded)
 	return matched
 }
 
-func split(name string) []string {
-	return strings.FieldsFunc(filepath.ToSlash(name), func(r rune) bool { return r == '/' })
+func names(texts []string) []name {
+	names := make([]name, len(texts))
+	for i, text := range texts {
+		names[i] = newName(text)
+	}
+	return names
+}
+
+func split(path string) []string {
+	return strings.FieldsFunc(filepath.ToSlash(path), func(r rune) bool { return r == '/' })
 }
 
 // readProjectFile returns the patterns of a file, or none when it does not exist.
