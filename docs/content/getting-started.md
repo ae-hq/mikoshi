@@ -64,5 +64,5 @@ make build
 ./bin/mikoshi serve
 ```
 
-The binary contains the docs, on <http://localhost:8080/docs/>. A binary built
-with `go build` alone does not. The web app is not part of it yet.
+The binary contains the web app, on <http://localhost:8080>, and the docs, on
+<http://localhost:8080/docs/>. A binary built with `go build` alone has neither.

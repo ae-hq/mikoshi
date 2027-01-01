@@ -1,7 +1,7 @@
 // Package server is the central Mikoshi server.
 //
-// It serves the operational endpoints and the docs, and keeps the connections of
-// the machines.
+// It serves the operational endpoints, the web app and the docs, and keeps the
+// connections of the machines.
 package server
 
 import (
@@ -10,6 +10,7 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 	"uuid"
@@ -17,6 +18,7 @@ import (
 	"github.com/madaagain/mikoshi/internal/docs"
 	"github.com/madaagain/mikoshi/internal/protocol"
 	"github.com/madaagain/mikoshi/internal/version"
+	"github.com/madaagain/mikoshi/internal/web"
 )
 
 const (
@@ -129,13 +131,24 @@ func newServer(database Database) *server {
 	return &server{database: database, connections: connections{online: map[uuid.UUID]*connection{}}}
 }
 
-// handler serves every endpoint listed in Routes, and the docs site.
+// apiPrefix starts the addresses that are never a page of the web app.
+const apiPrefix = "/api/"
+
+// handler serves every endpoint listed in Routes, the docs site, and the web app at
+// every other address.
 func (s *server) handler() http.Handler {
-	mux := http.NewServeMux()
+	// In the same mux, the web app would answer to the mistakes in the addresses of the API.
+	mux, api := http.NewServeMux(), http.NewServeMux()
 	for _, route := range Routes() {
-		mux.HandleFunc(route.Method+" "+route.Path, func(w http.ResponseWriter, r *http.Request) { route.handler(s, w, r) })
+		target := mux
+		if strings.HasPrefix(route.Path, apiPrefix) {
+			target = api
+		}
+		target.HandleFunc(route.Method+" "+route.Path, func(w http.ResponseWriter, r *http.Request) { route.handler(s, w, r) })
 	}
 	mux.Handle(http.MethodGet+" "+docs.Prefix+"/", docs.Handler())
+	mux.Handle(apiPrefix, api)
+	mux.Handle("/", web.Handler())
 	return mux
 }
 

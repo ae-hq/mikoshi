@@ -22,8 +22,8 @@ Run from the root. `make help` lists them all.
   program, and the messages they share
 - `internal/cli`, `internal/config`, `internal/version`: commands, environment
   variables, version
-- `apps/web`: web app. `packages/ui`: design system. `packages/site`: what the
-  web app and the docs share.
+- `apps/web`: web app, which `internal/web` serves. `packages/ui`: design
+  system. `packages/site`: what the web app and the docs share.
 - `docs/content`: text of the docs, in Markdown. `apps/docs`: the site that shows
   it, which `internal/docs` serves at `/docs`. A new page goes in the list of
   `apps/docs/src/content.ts`.

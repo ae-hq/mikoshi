@@ -2,8 +2,10 @@
 !cmd
 !internal
 internal/docs/site
+internal/web/site
 !docs
 !apps/docs
+!apps/web
 !packages/site
 !packages/ui
 !package.json
@@ -16,3 +18,4 @@ internal/docs/site
 **/node_modules
 **/dist
 **/storybook-static
+**/.env*

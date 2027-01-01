@@ -163,14 +163,13 @@ Claude Code comes first, then Codex.
 
 ## Parts
 
-| Part                | Folder                     | State                                                |
-| ------------------- | -------------------------- | ---------------------------------------------------- |
-| Server              | `internal/server`          | Docs, machine connections, delivery of the questions |
-| Local program       | `internal/agent`           | Links folders to teams, answers with session copies  |
-| Shared messages     | `internal/protocol`        | [Format](../reference/protocol/) used by the server  |
-| Web app             | `apps/web`                 | One static page                                      |
-| Design system       | `packages/ui`              | First components                                     |
-| Database (Postgres) | `internal/server/database` | Machines, teams, questions and their messages        |
+| Part                | Folder                     | State                                               |
+| ------------------- | -------------------------- | --------------------------------------------------- |
+| Server              | `internal/server`          | Web app, docs, connections, delivery of questions   |
+| Local program       | `internal/agent`           | Links folders to teams, answers with session copies |
+| Shared messages     | `internal/protocol`        | [Format](../reference/protocol/) used by the server |
+| Web app             | `apps/web`                 | One static page                                     |
+| Design system       | `packages/ui`              | First components                                    |
+| Database (Postgres) | `internal/server/database` | Machines, teams, questions and their messages       |
 
-The server and the local program ship as one binary, which will also contain the
-web app.
+The server, the local program and the web app ship as one binary.

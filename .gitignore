@@ -8,6 +8,8 @@ storybook-static/
 *.tsbuildinfo
 /internal/docs/site/*
 !/internal/docs/site/.gitkeep
+/internal/web/site/*
+!/internal/web/site/.gitkeep
 
 # Local configuration and secrets
 .env
