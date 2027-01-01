@@ -1,30 +1,32 @@
-import type { FigureColors } from "./drawFigure";
+import type { Colors } from "./drawSprite";
 
 export type Stage = {
   ctx: CanvasRenderingContext2D;
   width: number;
   height: number;
-  colors: FigureColors;
+  colors: Colors;
   /** Nothing should move. */
   still: boolean;
 };
 
 const LONGEST_FRAME = 0.05;
 
-/** Colors come from the text, fill and accent classes of the canvas. */
-function readColors(canvas: HTMLCanvasElement): FigureColors {
-  const { color, fill, accentColor } = getComputedStyle(canvas);
-  return { line: color, fill, accent: accentColor };
+/** The class that gives a canvas its colors, for readColors. */
+export const FIGURE_COLORS = "figure-colors";
+
+/** Canvas has no classes, so the colors come from the ones of its element. */
+function readColors(canvas: HTMLCanvasElement): Colors {
+  const { color, stroke, fill, accentColor } = getComputedStyle(canvas);
+  return { ink: color, ground: stroke, black: fill, white: accentColor };
 }
 
 /**
  * Calls frame with the seconds since the last one, while the canvas is visible.
- * Draws still frames if not animated, or while the user prefers no motion.
+ * Draws still frames while the user prefers no motion.
  */
 export function runCanvas(
   canvas: HTMLCanvasElement,
   frame: (stage: Stage, seconds: number) => void,
-  animated = true,
 ): () => void {
   const ctx = canvas.getContext("2d");
   if (ctx === null) return () => undefined;
@@ -43,17 +45,17 @@ export function runCanvas(
     if (canvas.height !== pixels[1]) canvas.height = pixels[1];
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.clearRect(0, 0, width, height);
-    const still = !animated || reduced.matches;
-    frame({ ctx, width, height, colors: readColors(canvas), still }, seconds);
+    frame({ ctx, width, height, colors: readColors(canvas), still: reduced.matches }, seconds);
   };
   const tick = (now: number) => {
-    draw(Math.min((now - last) / 1000, LONGEST_FRAME));
+    // The first frame can be dated from before the restart.
+    draw(Math.max(0, Math.min((now - last) / 1000, LONGEST_FRAME)));
     last = now;
     request = requestAnimationFrame(tick);
   };
   const restart = () => {
     cancelAnimationFrame(request);
-    if (visible && animated && !reduced.matches) {
+    if (visible && !reduced.matches) {
       last = performance.now();
       request = requestAnimationFrame(tick);
     } else {
@@ -63,21 +65,26 @@ export function runCanvas(
 
   const listening = new AbortController();
   reduced.addEventListener("change", restart, { signal: listening.signal });
-  addEventListener("resize", restart, { signal: listening.signal });
-  const size = new ResizeObserver(() => {
+  const redraw = () => {
     draw(0);
-  });
+  };
+  addEventListener("resize", redraw, { signal: listening.signal });
+  const size = new ResizeObserver(redraw);
   size.observe(canvas);
   const visibility = new IntersectionObserver((entries) => {
     visible = entries.at(-1)?.isIntersecting === true;
     restart();
   });
   visibility.observe(canvas);
+  // A still drawing has to follow the mode of the page.
+  const theme = new MutationObserver(restart);
+  theme.observe(document, { attributeFilter: ["data-theme"], subtree: true });
 
   return () => {
     cancelAnimationFrame(request);
     listening.abort();
     size.disconnect();
     visibility.disconnect();
+    theme.disconnect();
   };
 }

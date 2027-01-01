@@ -5,12 +5,12 @@ import { cn } from "../../lib/cn";
 import { initials } from "./initials";
 
 const avatarVariants = cva(
-  "inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-tint font-medium text-foreground select-none",
+  "inline-flex shrink-0 items-center justify-center overflow-hidden border-line border-foreground bg-canvas text-foreground select-none",
   {
     variants: {
       size: {
-        sm: "size-6 text-xs",
-        md: "size-9 text-sm",
+        sm: "size-8 text-sm",
+        md: "size-11.5 text-base",
       },
     },
     defaultVariants: { size: "md" },

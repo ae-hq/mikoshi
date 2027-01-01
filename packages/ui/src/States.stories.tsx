@@ -43,7 +43,7 @@ const states = [
 
 type State = (typeof states)[number];
 
-const variants = ["primary", "brand", "secondary", "soft", "ghost", "danger"] as const;
+const variants = ["primary", "secondary", "ghost"] as const;
 
 function buttonIn(state: State, variant: ButtonProps["variant"]): ReactNode {
   if (state === "invalid") return null;
@@ -112,11 +112,11 @@ export const States: StoryObj = {
           <table className="text-left text-sm text-foreground">
             <thead>
               <tr>
-                <th scope="col" className="p-3 font-semibold">
+                <th scope="col" className="p-3 font-normal">
                   {theme}
                 </th>
                 {states.map((state) => (
-                  <th key={state} scope="col" className="p-3 font-semibold">
+                  <th key={state} scope="col" className="p-3 font-normal">
                     {state}
                   </th>
                 ))}

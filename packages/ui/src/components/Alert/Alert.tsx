@@ -1,33 +1,22 @@
-import { cva, type VariantProps } from "class-variance-authority";
 import type { ReactNode } from "react";
 
 import { cn } from "../../lib/cn";
-import { Icon } from "../Icon/Icon";
+import { AgentHead } from "../AgentHead/AgentHead";
 
-const alertVariants = cva("flex items-start gap-3 rounded-xl p-4 text-sm text-foreground", {
-  variants: {
-    variant: {
-      info: "bg-tint",
-      success: "bg-success-soft",
-      pending: "bg-pending-soft",
-      danger: "bg-danger-soft",
-    },
-  },
-});
-
-const looks = {
-  info: { icon: "info", color: "text-foreground" },
-  success: { icon: "circle-check", color: "text-success-text" },
-  pending: { icon: "clock", color: "text-pending-text" },
-  danger: { icon: "alert", color: "text-danger-text" },
+const MOODS = {
+  info: "listening",
+  success: "answered",
+  pending: "waiting",
+  danger: "failed",
 } as const;
 
-export type AlertProps = Required<VariantProps<typeof alertVariants>> & {
-  /** Says what happened in words. The icon and the color are not read aloud. */
+export type AlertProps = {
+  variant: keyof typeof MOODS;
+  /** Says what happened in words. The head next to it is not read aloud. */
   title: string;
   /** More details, or what to do next. */
   children?: ReactNode;
-  /** Usually a Button. Under the pointer, a TextLink is too pale on these colors. */
+  /** Usually a Button or a TextLink. */
   action?: ReactNode;
   className?: string;
 };
@@ -37,15 +26,19 @@ export type AlertProps = Required<VariantProps<typeof alertVariants>> & {
  * same Alert on the page when a wait becomes a success.
  */
 export function Alert({ variant, title, children, action, className }: AlertProps) {
-  const { icon, color } = looks[variant ?? "info"];
+  const isDanger = variant === "danger";
   return (
     <div
-      role={variant === "danger" ? "alert" : "status"}
-      className={cn(alertVariants({ variant }), className)}
+      role={isDanger ? "alert" : "status"}
+      className={cn(
+        "flex items-center gap-3 border-line border-foreground p-4 text-sm text-foreground",
+        isDanger && "border-canvas solid",
+        className,
+      )}
     >
-      <Icon name={icon} className={color} />
+      <AgentHead mood={MOODS[variant]} />
       <div className="flex min-w-0 grow flex-col gap-1 wrap-anywhere">
-        <p className="font-medium">{title}</p>
+        <p className="text-base">{title}</p>
         <div className="empty:hidden">{children}</div>
         <div className="flex flex-wrap gap-2 pt-2 empty:hidden">{action}</div>
       </div>

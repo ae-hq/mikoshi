@@ -9,9 +9,9 @@
 
 <p align="center">
   <a href="https://github.com/madaagain/mikoshi/actions/workflows/ci.yml?query=branch%3Adevelop"><img src="https://github.com/madaagain/mikoshi/actions/workflows/ci.yml/badge.svg?branch=develop" alt="CI status"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-171713" alt="License: MIT"></a>
-  <img src="https://img.shields.io/badge/status-early_development-5b6f00" alt="Status: early development">
-  <a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/contributions-welcome-171713" alt="Contributions are welcome"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-000000" alt="License: MIT"></a>
+  <img src="https://img.shields.io/badge/status-early_development-000000" alt="Status: early development">
+  <a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/contributions-welcome-000000" alt="Contributions are welcome"></a>
 </p>
 
 <p align="center">
@@ -116,6 +116,5 @@ pull request.
 
 ## License
 
-[MIT](LICENSE). The logos on the characters name the agents they stand for. They
-are trademarks of their owners, who do not endorse Mikoshi. See the
-[third-party notices](THIRD_PARTY_NOTICES.md).
+[MIT](LICENSE). The font has [its own license](THIRD_PARTY_NOTICES.md). The names of
+the agents are trademarks of their owners, who do not endorse Mikoshi.

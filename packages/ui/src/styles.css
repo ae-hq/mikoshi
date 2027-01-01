@@ -3,12 +3,92 @@
 @import "./states.css";
 @source ".";
 
+@font-face {
+  font-family: "Mikoshi Grotesk";
+  src: url("./fonts/mikoshi-grotesk.woff2") format("woff2");
+  font-display: swap;
+}
+
 /* What Radix closes stays on the page until its animation ends. */
 @custom-variant closed (&[data-state="closed"]);
 
-/* Icons keep the same line at any size. */
+/*
+ * A solid block: white on black, or the reverse in dark mode. Everything inside swaps
+ * too, such as links and buttons. Inside a solid block, it swaps back once.
+ */
+@utility solid {
+  --color-canvas: var(--color-ink);
+  --color-foreground: var(--color-paper);
+
+  background-color: var(--color-canvas);
+  color: var(--color-foreground);
+
+  .solid & {
+    --color-canvas: var(--color-paper);
+    --color-foreground: var(--color-ink);
+  }
+
+  /* High contrast modes drop the fill, so a line keeps the shape. */
+  @media (forced-colors: active) {
+    border: var(--border-width-line) solid;
+  }
+}
+
+/* What a canvas reads to draw figures: its lines, what is behind, then black and white.
+   High contrast modes choose the first two, and the figures keep theirs. */
+@utility figure-colors {
+  forced-color-adjust: none;
+  color: var(--color-foreground);
+  stroke: var(--color-canvas);
+  fill: var(--color-black);
+  accent-color: var(--color-white);
+
+  @media (forced-colors: active) {
+    color: CanvasText;
+    stroke: Canvas;
+  }
+}
+
+/* Hides one square out of two of what is behind. */
+@utility screentone {
+  background-image: repeating-conic-gradient(var(--color-canvas) 0% 25%, transparent 0% 50%);
+  background-size: var(--screentone-size) var(--screentone-size);
+}
+
+/* Shows its children one after the other, like the four drawings of a run. */
+@utility frames {
+  & > * {
+    animation: var(--animate-frame);
+  }
+
+  & > :nth-child(2) {
+    animation-delay: calc(var(--frame-duration) * -3);
+  }
+
+  & > :nth-child(3) {
+    animation-delay: calc(var(--frame-duration) * -2);
+  }
+
+  & > :nth-child(4) {
+    animation-delay: calc(var(--frame-duration) * -1);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    & > * {
+      animation: none;
+    }
+
+    & > :not(:first-child) {
+      visibility: hidden;
+    }
+  }
+}
+
+/* Icons keep the same line at any size, with square ends. */
 @utility icon-line {
   stroke-width: var(--icon-stroke);
+  stroke-linecap: square;
+  stroke-linejoin: miter;
 
   & > * {
     vector-effect: non-scaling-stroke;
@@ -26,11 +106,11 @@
   @apply flex flex-col gap-5 text-pretty;
 
   & h2 {
-    @apply pt-8 text-xl font-medium text-balance;
+    @apply pt-10 text-xl text-balance;
   }
 
   & h3 {
-    @apply pt-4 text-lg font-medium text-balance;
+    @apply pt-4 text-lg text-balance;
   }
 
   & :is(ul, ol) {
@@ -38,23 +118,25 @@
   }
 
   & ul {
-    list-style: disc;
+    list-style: square;
   }
 
   & ol {
     list-style: decimal;
   }
 
-  & li::marker {
-    color: var(--color-muted-foreground);
-  }
-
+  /* There is one weight, so what matters is on a block. */
   & strong {
-    @apply font-semibold;
+    @apply solid box-decoration-clone px-1 font-normal;
   }
 
-  & :is(p, li, th, td, h2, h3) > code {
-    @apply rounded-sm bg-tint px-1 font-mono text-sm;
+  & code {
+    @apply font-mono text-sm;
+  }
+
+  /* A path can be longer than a phone is wide. */
+  & :is(p, li, td) > code {
+    @apply wrap-break-word;
   }
 
   & table {
@@ -62,15 +144,20 @@
   }
 
   & :is(th, td) {
-    @apply border-b-line border-border py-3 pr-4 align-top;
+    @apply border-b-line border-foreground py-3 pr-4 align-top;
   }
 
   & th {
-    @apply font-medium whitespace-nowrap text-muted-foreground;
+    @apply font-normal whitespace-nowrap;
   }
 
   & blockquote {
-    @apply rounded-xl bg-brand-soft p-5;
+    @apply solid p-5;
+  }
+
+  /* On a block already, so it swaps back. */
+  & blockquote strong {
+    @apply bg-foreground text-canvas;
   }
 }
 
@@ -87,5 +174,7 @@
 
   body {
     @apply bg-canvas font-sans text-base text-foreground antialiased;
+
+    font-synthesis: none;
   }
 }

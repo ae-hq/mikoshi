@@ -16,5 +16,9 @@ export function CodeBlock({ children }: ComponentProps<"pre">) {
       />
     );
   }
-  return <pre className="overflow-x-auto rounded-xl bg-tint p-4 font-mono text-sm">{children}</pre>;
+  return (
+    <pre className="overflow-x-auto border-line border-foreground p-4 font-mono text-sm">
+      {children}
+    </pre>
+  );
 }

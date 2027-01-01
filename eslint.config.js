@@ -113,8 +113,8 @@ export default defineConfig(
               message: "Layers are ordered in packages/ui/src/tokens.css. Use one of them.",
             },
             {
-              pattern: "^(.*:)?(inset-|drop-)?shadow(?!-overlay$)(-.+)?$",
-              message: "Only what floats has a shadow. Use shadow-overlay.",
+              pattern: "^(.*:)?(inset-|drop-)?shadow(-.+)?$",
+              message: "Nothing has a shadow. What floats has a line around it.",
             },
           ],
         },

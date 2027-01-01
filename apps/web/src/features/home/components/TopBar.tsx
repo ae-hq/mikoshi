@@ -1,10 +1,21 @@
-import { Badge } from "@mikoshi/ui";
+import { Logo, REPOSITORY } from "@mikoshi/site";
+import { ButtonLink } from "@mikoshi/ui";
 
 export function TopBar() {
   return (
-    <header data-obstacle="" className="flex items-center justify-between p-4 sm:px-6">
-      <p className="text-base font-semibold">Mikoshi</p>
-      <Badge variant="brand">Early development</Badge>
+    <header
+      data-obstacle=""
+      className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-2 px-4 pt-6 sm:px-8"
+    >
+      <Logo />
+      <nav aria-label="Main" className="flex">
+        <ButtonLink variant="ghost" size="sm" href="/docs/">
+          Docs
+        </ButtonLink>
+        <ButtonLink variant="ghost" size="sm" href={REPOSITORY}>
+          Source
+        </ButtonLink>
+      </nav>
     </header>
   );
 }

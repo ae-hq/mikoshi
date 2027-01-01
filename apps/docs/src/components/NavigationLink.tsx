@@ -11,7 +11,7 @@ export function NavigationLink({ path, isCurrent, children }: NavigationLinkProp
     <a
       href={linkTo(path)}
       aria-current={isCurrent ? "page" : undefined}
-      className="interactive rounded-md border-line border-transparent px-3 py-1.5 text-sm"
+      className="interactive border-line border-transparent px-3 py-1"
     >
       {children}
     </a>

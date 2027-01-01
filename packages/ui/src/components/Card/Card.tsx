@@ -3,11 +3,11 @@ import type { ComponentProps } from "react";
 
 import { cn } from "../../lib/cn";
 
-const cardVariants = cva("flex flex-col gap-4 rounded-xl border-line p-5 text-foreground", {
+const cardVariants = cva("flex flex-col gap-4 border-line border-foreground p-5", {
   variants: {
     variant: {
-      outline: "border-border bg-surface",
-      flat: "border-transparent bg-tint",
+      outline: "bg-canvas text-foreground",
+      solid: "border-canvas solid",
     },
   },
   defaultVariants: { variant: "outline" },

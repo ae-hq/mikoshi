@@ -2,11 +2,13 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import {
   AgentFigure,
+  AgentProcession,
   AgentRelay,
   Alert,
   Avatar,
   Badge,
   Button,
+  ButtonRow,
   Card,
   CardContent,
   CardDescription,
@@ -27,8 +29,10 @@ import {
   MenuContent,
   MenuItem,
   MenuTrigger,
+  NotchBox,
   Prose,
   TextLink,
+  TitleBlock,
 } from "./index";
 
 const meta = { parameters: { layout: "fullscreen" } } satisfies Meta;
@@ -39,30 +43,34 @@ export default meta;
 export const Overview: StoryObj = {
   render: () => (
     <div className="mx-auto grid max-w-5xl gap-4 p-4 lg:grid-cols-2">
-      <div className="lg:col-span-2">
-        <EmptyState
-          size="lg"
-          media={
-            <div className="flex flex-wrap justify-center">
-              <AgentFigure agent="claude" />
-              <AgentFigure agent="codex" />
-              <AgentFigure agent="gemini" />
-            </div>
-          }
-          title="Quiet, with characters"
-          description="Black, white and gray. Green for the one thing that matters."
-          action={
-            <>
-              <Button size="lg" variant="brand">
-                Main action
-              </Button>
-              <Button size="lg" variant="secondary">
-                Other action
-              </Button>
-            </>
-          }
-        />
-      </div>
+      <TitleBlock
+        className="lg:col-span-2"
+        lines={["Black and", "white, with", "fur"]}
+        note="Nothing in between."
+        figure={<AgentFigure agent="claude" facing="left" />}
+      >
+        <ButtonRow>
+          <Button>Main action</Button>
+          <Button variant="secondary">Other action</Button>
+        </ButtonRow>
+      </TitleBlock>
+      <NotchBox
+        variant="solid"
+        className="lg:col-span-2"
+        topLeft="A solid block swaps everything inside."
+        bottomLeft="Black: yours."
+        bottomRight="White: theirs."
+      >
+        <AgentProcession />
+      </NotchBox>
+      <NotchBox topLeft="Ada, 14:02" bottomRight="payments/retry.go, line 42">
+        <p className="text-lg">Why does the payment job retry 7 times?</p>
+      </NotchBox>
+      <EmptyState
+        media={<AgentFigure agent="gemini" owner="theirs" pose="sit" mood="asleep" />}
+        title="Nothing here yet"
+        description="What an empty page looks like."
+      />
       <Card className="lg:col-span-2">
         <AgentRelay mode="carried" />
       </Card>
@@ -70,31 +78,22 @@ export const Overview: StoryObj = {
         <CardHeader>
           <div className="flex items-start justify-between gap-2">
             <CardTitle>Retry the upload queue</CardTitle>
-            <Badge variant="success" dot>
-              Online
-            </Badge>
+            <Badge mark="on">Online</Badge>
           </div>
           <CardDescription>A card with its badges and actions.</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-1.5">
           <Badge mono>feat/retry-queue</Badge>
-          <Badge variant="brand">Brand</Badge>
-          <Badge variant="outline">Outline</Badge>
-          <Badge variant="pending" dot>
-            Pending
-          </Badge>
-          <Badge variant="danger" dot>
-            Failed
-          </Badge>
+          <Badge variant="solid">Solid</Badge>
+          <Badge mark="off">Offline</Badge>
         </CardContent>
         <CardFooter className="flex-wrap">
           <Button>Primary</Button>
           <Button variant="secondary">Secondary</Button>
-          <Button variant="soft">Soft</Button>
           <Button variant="ghost">Ghost</Button>
         </CardFooter>
       </Card>
-      <Card variant="flat" className="justify-center">
+      <Card className="justify-center">
         <CopyBlock
           text="make install"
           copyLabel="Copy"
@@ -105,7 +104,7 @@ export const Overview: StoryObj = {
         <Input aria-label="Email" aria-invalid defaultValue="ada@" />
         <div className="flex flex-wrap gap-2">
           <Button>Save</Button>
-          <Button variant="danger">Delete</Button>
+          <Button variant="ghost">Back</Button>
           <Button variant="secondary" disabled>
             Disabled
           </Button>
@@ -168,7 +167,7 @@ export const Overview: StoryObj = {
         <Alert variant="pending" title="Waiting for the laptop" />
         <Alert variant="danger" title="The laptop did not answer" />
       </div>
-      <Card variant="flat" className="justify-center">
+      <Card className="justify-center">
         <LoadingState agent="codex" label="Loading items" />
       </Card>
       <Card className="justify-center">

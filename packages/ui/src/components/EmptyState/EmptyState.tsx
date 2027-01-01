@@ -6,8 +6,8 @@ import { cn } from "../../lib/cn";
 const titleVariants = cva("text-balance", {
   variants: {
     size: {
-      md: "text-lg font-semibold",
-      lg: "text-display font-medium",
+      md: "text-xl",
+      lg: "text-title",
     },
   },
   defaultVariants: { size: "md" },
@@ -36,9 +36,7 @@ export function EmptyState({
     <div className="flex flex-col items-center gap-3 p-8 text-center">
       {media !== undefined && <div className="pb-3">{media}</div>}
       <Heading className={cn(titleVariants({ size }))}>{title}</Heading>
-      {description !== undefined && (
-        <p className="max-w-sm text-sm text-balance text-muted-foreground">{description}</p>
-      )}
+      {description !== undefined && <p className="max-w-sm text-balance">{description}</p>}
       {action !== undefined && (
         <div className="flex flex-wrap justify-center gap-2 pt-4">{action}</div>
       )}

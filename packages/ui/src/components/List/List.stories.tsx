@@ -50,11 +50,7 @@ export const Links: Story = {
         <ListItem
           title={<TextLink href="#first">The first chapter</TextLink>}
           details="Yesterday"
-          actions={
-            <Badge variant="success" dot>
-              Done
-            </Badge>
-          }
+          actions={<Badge mark="on">Done</Badge>}
         />
         <ListItem title={<TextLink href="#second">The second chapter</TextLink>} />
       </>

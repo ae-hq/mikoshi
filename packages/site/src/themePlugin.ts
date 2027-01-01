@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import type { Plugin } from "vite";
 
 import { THEME_KEY } from "./themeKey.ts";
@@ -18,7 +20,17 @@ addEventListener("storage", applyTheme);
 addEventListener("pageshow", ({ persisted }) => persisted && applyTheme());
 `;
 
+/** Inside the page, so that the web app and the docs need no copy of it. */
+const favicon = readFileSync(new URL("./favicon.svg", import.meta.url), "utf8");
+
 export const themePlugin: Plugin = {
   name: "mikoshi-theme",
-  transformIndexHtml: () => [{ tag: "script", children: script, injectTo: "head-prepend" }],
+  transformIndexHtml: () => [
+    { tag: "script", children: script, injectTo: "head-prepend" },
+    {
+      tag: "link",
+      attrs: { rel: "icon", href: `data:image/svg+xml,${encodeURIComponent(favicon)}` },
+      injectTo: "head",
+    },
+  ],
 };

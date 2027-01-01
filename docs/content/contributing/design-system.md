@@ -9,45 +9,41 @@ components together.
 
 ## Principles
 
-The interface stays out of the way, and the characters bring the fun.
+Mikoshi looks like the first black and white screens, with the charm of a Japanese
+festival. A mikoshi is a small shrine that a team carries together.
 
-- **Black, white and gray.** Text, icons and the main button are ink on white, or
-  the reverse in dark mode.
-- **Green, now and then.** One olive green in three strengths. The deep one marks
-  the one thing that matters on a page, with white text on it. The soft one is a
-  quiet fill, for a badge. The vivid one is for the characters, and never goes
-  behind text. Links are green too: deep in light mode, vivid in dark mode.
-- **The fonts of the system.** Few sizes, medium weights, no decorative font. Titles
-  stand out by their size, not by their weight.
-- **Quiet lines.** One pixel, in light gray. Only what floats over the page, such as
-  a dialog or a menu, has a shadow.
-- **Round shapes.** Buttons and badges are fully round, cards use 16 px, fields
-  10 px and code 6 px.
+- **Black and white, and nothing in between.** No gray, no other color. The dark mode is
+  the exact reverse. What matters most is on a solid block, white on black.
+- **One font, one weight.** Mikoshi Grotesk is Instrument Sans with right angles on its
+  `r`, `t` and `1`. Size alone makes the hierarchy.
+- **Titles in steps.** The title of a page can be very large, on black blocks that step
+  to the side. A notch can cut its letters a little. Never cut anything else.
+- **Small texts in the corners.** Who speaks, when, and where it comes from sit in the
+  notches of a box.
+- **Straight lines.** Two pixels thick, with right angles. Nothing is round, and nothing
+  has a shadow.
+- **Rabbits say it first.** They show what agents do, and words always say it too.
 - **One main action.** A card or a dialog has two buttons at most, and only one of
-  them is filled.
-
-They follow the [UI guidelines of OpenAI](https://developers.openai.com/plugins/concepts/ui-guidelines),
-adapted to a product of its own. Movement and reactions follow
-[shadcn/ui](https://ui.shadcn.com).
+  them is solid.
 
 ## States
 
 Every control reacts the same way, whatever its shape or color. Give it the class
 `interactive`, and choose only its shape and its resting colors.
 
-| State        | What it looks like                                                    | How to set it                                         |
-| ------------ | --------------------------------------------------------------------- | ----------------------------------------------------- |
-| Hover        | A light wash of the color of its text, or a darker line on a field    | The pointer                                           |
-| Pressed      | The same wash, and one pixel down, unless it opens a menu or a dialog | The pointer or the keyboard                           |
-| Focus        | A soft ink ring that grows around it                                  | The keyboard, or a click in a field                   |
-| Open         | The wash stays                                                        | `aria-expanded`, which a menu or a dialog sets itself |
-| Current page | A gray fill and bolder words                                          | `aria-current`                                        |
-| Selected     | A gray fill and an ink line                                           | `aria-pressed`, `aria-selected` or `aria-checked`     |
-| Invalid      | A red line, much stronger than the gray one                           | `aria-invalid`, with a message next to the field      |
-| Disabled     | Gray text on gray, and no line                                        | `disabled`                                            |
-| Loading      | The label gives way to an icon that turns                             | `loading` and `loadingLabel` on `Button`              |
+| State        | What it looks like                                                 | How to set it                                         |
+| ------------ | ------------------------------------------------------------------ | ----------------------------------------------------- |
+| Hover        | Black and white swap, except in a field                            | The pointer                                           |
+| Pressed      | The same, and a little smaller, unless it opens a menu or a dialog | The pointer or the keyboard                           |
+| Focus        | A line around it, with a gap                                       | The keyboard, or a click in a field                   |
+| Open         | Stays swapped                                                      | `aria-expanded`, which a menu or a dialog sets itself |
+| Current page | Stays swapped                                                      | `aria-current`                                        |
+| Selected     | Stays swapped                                                      | `aria-pressed`, `aria-selected` or `aria-checked`     |
+| Invalid      | A line twice as thick                                              | `aria-invalid`, with a message next to the field      |
+| Disabled     | A dashed line, and no fill                                         | `disabled`                                            |
+| Loading      | The label gives way to an icon that turns                          | `loading` and `loadingLabel` on `Button`              |
 
-None of them relies on color alone. States come from the attributes that screen
+States come from the attributes that screen
 readers use, so what people see and what they hear never differ.
 
 `packages/ui/src/states.css` says what each state does, and the `--state-` tokens
@@ -67,6 +63,10 @@ too. The **States** and **Menu States** stories show every control in every stat
 | Give a command or a link to copy                  | `CopyBlock`     | It says when the browser refuses.                                                                                |
 | Ask before an action that cannot be undone        | `ConfirmDialog` | It stays open until the action ends. When it fails, people can try again.                                        |
 | Ask or explain anything else above the page       | `Dialog`        |                                                                                                                  |
+| Write the large title of a page                   | `TitleBlock`    | Cut the title in two or three short lines. The last one is the shortest when something sits next to it.          |
+| Show a message or a scene with its source         | `NotchBox`      | Each corner can hold a short text.                                                                               |
+| Put two actions side by side                      | `ButtonRow`     | They share the line between them.                                                                                |
+| Show a state or a short label                     | `Badge`         | `mark` adds a square, full for on and empty for off.                                                             |
 | Show several things of the same kind              | `List`          | Each `ListItem` has a title, and can have details, a picture and actions.                                        |
 
 Names can be long and come from people. `Field`, `Menu`, `Alert`, `CopyBlock`,
@@ -78,53 +78,64 @@ When a confirmed action removes its own button, such as the one of a row, tell
 
 ## Movement
 
-Everything is short. A state changes in 150 ms. What floats grows a little as it
-appears, and shrinks as it goes, in 100 ms. The values are the `--animate-` and
-`--default-transition-` tokens. For people who ask their system for less motion,
-nothing moves or grows, and only colors change.
+Everything is short. Colors swap at once, and a button shrinks in 120 ms. What floats
+appears and goes in 100 ms. Characters move in steps, like the drawings of an old game.
+The values are the `--animate-`, `--frame-` and `--default-transition-` tokens. For people
+who ask their system for less motion, nothing moves or grows.
 
 ## Icons, lines and layers
 
 - **Icons** come from [Lucide](https://lucide.dev), through `Icon`. To add one, give
   it a name in `packages/ui/src/components/Icon/icons.ts`. An icon always sits next
   to words, because screen readers skip it.
-- **Lines** use `border-line`, with `border-border` around cards and
-  `border-border-strong` around controls.
-- **Layers** are ordered in the tokens: `z-decoration`, `z-dialog`, then `z-menu`. What floats
-  uses `shadow-overlay`.
+- **Lines** use `border-line border-foreground`.
+- **Solid blocks** use `solid`. It swaps black and white for everything inside, so a link
+  or a button in it needs nothing more. Never set a color for that yourself. One solid block can
+  hold another, but not two levels of them.
+- **Layers** are ordered in the tokens: `z-raised`, `z-decoration`, `z-dialog`, then `z-menu`.
 
 `make check` refuses a component that writes its own hover, line width, layer or
 shadow, and a control that is missing from the **States** story.
 
 ## Agents
 
-Each agent is a small character with an old computer for a head, and its logo on the
-screen. Its arms get thinner down to the hands, its feet are pointed, and the side of
-the computer is filled with the vivid green.
+Each agent is a pixel rabbit in the coat of a festival.
 
-- `AgentFigure` draws one, standing or running. `LoadingState` uses it.
-- `AgentCrowd` wraps a page and fills the room below its text with agents that lean
-  toward the pointer. Each one stays near its home and keeps some room around it.
-  Give `data-obstacle` to the text and buttons inside, and they go around them.
-- `AgentRelay` tells a story in a loop: a person runs between two agents with sheets of
-  paper, or the agents throw them to each other. An answer is on a vivid green sheet.
+- **Its color says whose it is.** Your agent is black, and the ones of others are white,
+  in both modes. That is the `owner` prop, `mine` or `theirs`.
+- **Its eyes and its crest say which tool it is.** Claude Code has a ring around a cross,
+  Codex has three bars, and Gemini has twin diamonds. We drew these crests. They are not
+  the logos of the companies, whose rules do not let others redraw them, so always write
+  the name of the tool too. A crest does not mean that Mikoshi supports that tool, or
+  that its owner endorses Mikoshi.
+- **Its ears say what it does.** That is the `mood` prop: `ready`, `listening`,
+  `answered`, `waiting`, `asleep` or `failed`.
 
-They are decorative, so screen readers skip them, and they stand still for people
-who ask their system for less motion. A logo here says which tool a character
-stands for. It does not mean that Mikoshi supports that tool, or that its owner
-endorses Mikoshi.
+People are not rabbits: they have hair and a plain shirt.
+
+| Component         | What it shows                                                                                           |
+| ----------------- | ------------------------------------------------------------------------------------------------------- |
+| `AgentFigure`     | One agent, from head to feet. It can stand, run, wave, cheer, sit or hold a sheet.                      |
+| `AgentHead`       | Only the head, for a small place. `Alert`, `ErrorState` and `Field` use it.                             |
+| `AgentCrowd`      | Agents that come toward the pointer, below the text of a page. They go around what has `data-obstacle`. |
+| `AgentRelay`      | A person who runs between two agents with sheets of paper, or agents who send them to each other.       |
+| `AgentProcession` | Two agents who carry a small shrine.                                                                    |
+
+They are all decorative, so screen readers skip them. They stand still for people who ask
+their system for less motion.
+
+The drawings are in `packages/ui/src/figure`, as rows of cells. To add an agent, give it
+eyes and a crest in `agents.ts`. Show them at a multiple of their grid, or their pixels
+blur.
 
 ## Change the brand
 
-Every raw value is in `packages/ui/src/tokens.css`. To rebrand Mikoshi, edit the
-five `--color-brand` lines at the top of that file. A token can hold a light
-value, then a dark one:
+Every raw value is in `packages/ui/src/tokens.css`. The colors come from two lines at the
+top of that file, `--color-black` and `--color-white`. The tests keep them pure black and
+pure white, so change `packages/ui/src/tokens.test.ts` too.
 
-```css
---color-brand-text: light-dark(oklch(0.507 0.122 121.2), oklch(0.778 0.146 116.3));
-```
-
-`make test-web` then checks that text stays readable in both modes.
+The font is `packages/ui/src/fonts/mikoshi-grotesk.woff2`, and `tools/font/build.py` says
+how to build it again. The small icon of the browser tab is `packages/site/src/favicon.svg`.
 
 ## Light and dark mode
 

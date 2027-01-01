@@ -29,7 +29,7 @@ export function CopyBlock({
   return (
     <div
       className={cn(
-        "flex flex-col items-start gap-3 rounded-xl bg-tint p-4 text-foreground sm:flex-row sm:items-center",
+        "flex flex-col items-start gap-3 border-line border-foreground bg-canvas p-4 text-foreground sm:flex-row sm:items-center",
         className,
       )}
     >

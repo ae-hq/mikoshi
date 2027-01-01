@@ -13,14 +13,17 @@ afterEach(() => {
 
 test("says what the project is for in the page heading", () => {
   render(<HomePage />);
-  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Ask their agent, not them");
+  expect(screen.getByRole("heading", { level: 1 }).textContent.trim()).toBe(
+    "Ask their agent, not them",
+  );
 });
 
-test("explains the problem, the use and the setup, in this order", () => {
+test("explains the problem, the characters, the use and the setup, in this order", () => {
   render(<HomePage />);
   const titles = screen.getAllByRole("heading", { level: 2 }).map((title) => title.textContent);
   expect(titles).toEqual([
     "How we became meat proxies",
+    "Every agent wears a crest",
     "Send your agent to ask",
     "Run what exists today",
   ]);

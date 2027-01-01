@@ -1,8 +1,10 @@
-import { useEffect, useRef } from "react";
+import { useCallback } from "react";
 
+import { wholeScale } from "../../figure/drawFigure";
 import { drawRelay } from "../../figure/drawRelay";
-import { relayAt, type RelayMode } from "../../figure/relay";
-import { runCanvas } from "../../figure/runCanvas";
+import { relayAt, type RelayMode, relayScale } from "../../figure/relay";
+import { FIGURE_COLORS, type Stage } from "../../figure/runCanvas";
+import { useScene } from "../../figure/useScene";
 import { cn } from "../../lib/cn";
 
 export type AgentRelayProps = {
@@ -19,22 +21,17 @@ const STILL_AT = 0.5;
  * say the same thing in the text.
  */
 export function AgentRelay({ mode, className }: AgentRelayProps) {
-  const ref = useRef<HTMLCanvasElement>(null);
-
-  useEffect(() => {
-    if (ref.current === null) return;
-    let elapsed = 0;
-    return runCanvas(ref.current, ({ ctx, width, height, colors, still }, seconds) => {
-      elapsed += seconds;
-      drawRelay(ctx, relayAt(still ? STILL_AT : elapsed, mode, { width, height }), colors);
-    });
-  }, [mode]);
+  const draw = useCallback(
+    ({ ctx, width, height, colors, still }: Stage, elapsed: number) => {
+      const size = { width, height };
+      const scale = wholeScale(ctx, relayScale(size));
+      drawRelay(ctx, relayAt(still ? STILL_AT : elapsed, mode, size, scale), colors);
+    },
+    [mode],
+  );
+  const ref = useScene(draw);
 
   return (
-    <canvas
-      ref={ref}
-      aria-hidden="true"
-      className={cn("h-44 w-full fill-figure text-figure-line accent-brand-vivid", className)}
-    />
+    <canvas ref={ref} aria-hidden="true" className={cn("h-44 w-full", FIGURE_COLORS, className)} />
   );
 }

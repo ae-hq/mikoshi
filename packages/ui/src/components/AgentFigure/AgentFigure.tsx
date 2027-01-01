@@ -1,17 +1,22 @@
 import { cva, type VariantProps } from "class-variance-authority";
-import { useEffect, useRef } from "react";
 
-import { drawFigure } from "../../figure/drawFigure";
-import type { Agent } from "../../figure/logos";
-import { runCanvas } from "../../figure/runCanvas";
-import { cn } from "../../lib/cn";
+import type { Agent } from "../../figure/agents";
+import type { Pose } from "../../figure/body";
+import type { Owner } from "../../figure/drawSprite";
+import { type Mood, rabbit } from "../../figure/rabbit";
+import { PixelArt } from "../PixelArt/PixelArt";
 
-const agentFigureVariants = cva("fill-figure text-figure-line accent-brand-vivid", {
+/** Every pose fits in a square of this many cells. */
+const CELLS = 36;
+const STEPS_OF_A_RUN = [0, 1, 2, 3];
+
+const agentFigureVariants = cva("", {
   variants: {
+    // Multiples of 36 pixels, so that every cell covers whole pixels.
     size: {
-      sm: "size-16",
-      md: "size-28",
-      lg: "size-44",
+      sm: "size-18",
+      md: "size-27",
+      lg: "size-45",
     },
   },
   defaultVariants: { size: "md" },
@@ -19,29 +24,36 @@ const agentFigureVariants = cva("fill-figure text-figure-line accent-brand-vivid
 
 export type AgentFigureProps = VariantProps<typeof agentFigureVariants> & {
   agent: Agent;
-  motion?: "stand" | "run";
+  /** Your own agent is black, and the ones of others are white. */
+  owner?: Owner;
+  pose?: Pose;
+  /** What it is doing, said by its ears. */
+  mood?: Mood;
+  facing?: "left" | "right";
+  className?: string;
 };
 
-/** One agent as a small character. Decorative, so hidden from screen readers. */
-export function AgentFigure({ agent, motion = "stand", size }: AgentFigureProps) {
-  const ref = useRef<HTMLCanvasElement>(null);
+/** One agent as a pixel rabbit. Decorative, so say what it does in words too. */
+export function AgentFigure({
+  agent,
+  owner,
+  pose = "stand",
+  mood,
+  facing = "right",
+  size,
+  className,
+}: AgentFigureProps) {
+  const isMirrored = facing === "left";
+  const steps = pose === "run" ? STEPS_OF_A_RUN : [0];
 
-  useEffect(() => {
-    if (ref.current === null) return;
-    const running = motion === "run";
-    let phase = 0.9;
-    return runCanvas(
-      ref.current,
-      ({ ctx, width, height, colors }, seconds) => {
-        phase += seconds * 13;
-        const scale = height / 112;
-        const stride = running ? 1 : 0;
-        const y = height - 8 * scale;
-        drawFigure(ctx, { agent, x: width / 2, y, scale, facing: 1, phase, stride }, colors);
-      },
-      running,
-    );
-  }, [agent, motion]);
-
-  return <canvas ref={ref} aria-hidden="true" className={cn(agentFigureVariants({ size }))} />;
+  return (
+    <PixelArt
+      frames={steps.map((step) => rabbit({ agent, pose, mood, step, isMirrored }))}
+      columns={CELLS}
+      rows={CELLS}
+      owner={owner}
+      isMirrored={isMirrored}
+      className={agentFigureVariants({ size, className })}
+    />
+  );
 }

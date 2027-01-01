@@ -10,13 +10,15 @@ import {
   stepCrowd,
 } from "../../figure/crowd";
 import { drawFigure } from "../../figure/drawFigure";
-import { runCanvas } from "../../figure/runCanvas";
+import { FIGURE_COLORS, runCanvas } from "../../figure/runCanvas";
 import { cn } from "../../lib/cn";
 
 export type AgentCrowdProps = ComponentProps<"div">;
 
 /** Below this width, figures are smaller. */
 const NARROW = 700;
+/** Cells of 2 or 3 pixels. */
+const SCALE = { narrow: 0.64, wide: 0.96 };
 
 /** How long a tap keeps the attention of the crowd, in milliseconds. */
 const TAP = 3000;
@@ -89,7 +91,7 @@ export function AgentCrowd({ className, children, ...props }: AgentCrowdProps) {
         obstacles: readBoxes(root, "[data-obstacle]", origin),
         pointer: pointer && { x: pointer.x - origin.left, y: pointer.y - origin.top },
       };
-      const scale = width < NARROW ? 0.72 : 1.08;
+      const scale = width < NARROW ? SCALE.narrow : SCALE.wide;
       if (size.width !== width || size.height !== height) {
         crowd = fitCrowd(crowd, countFor(scale, world), scale, world);
       }
@@ -112,7 +114,7 @@ export function AgentCrowd({ className, children, ...props }: AgentCrowdProps) {
       <canvas
         ref={canvasRef}
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-decoration size-full fill-figure text-figure-line accent-brand-vivid"
+        className={cn("pointer-events-none absolute inset-0 z-decoration size-full", FIGURE_COLORS)}
       />
     </div>
   );

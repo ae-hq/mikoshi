@@ -1,7 +1,7 @@
 import { useId } from "react";
 
 import { cn } from "../../lib/cn";
-import { Icon } from "../Icon/Icon";
+import { AgentHead } from "../AgentHead/AgentHead";
 import { Input, type InputProps } from "../Input/Input";
 
 export type FieldProps = Omit<InputProps, "aria-label" | "aria-labelledby"> & {
@@ -25,7 +25,7 @@ export function Field({ label, help, error, id, className, ...props }: FieldProp
 
   return (
     <div className={cn("w-full min-w-0 text-sm wrap-anywhere text-foreground", className)}>
-      <label htmlFor={inputId} className="block pb-1.5 font-medium">
+      <label htmlFor={inputId} className="block pb-1.5">
         {label}
       </label>
       <Input
@@ -35,15 +35,15 @@ export function Field({ label, help, error, id, className, ...props }: FieldProp
         aria-describedby={descriptions.filter(Boolean).join(" ") || undefined}
       />
       {hasHelp && (
-        <p id={helpId} className="pt-1.5 text-muted-foreground">
+        <p id={helpId} className="pt-1.5">
           {help}
         </p>
       )}
       {/* Always on the page, because screen readers only announce what changes inside. */}
       <div aria-live="polite">
         {hasError && (
-          <p id={errorId} className="flex gap-1.5 pt-1.5 text-danger-text">
-            <Icon name="alert" size="sm" className="mt-0.5" />
+          <p id={errorId} className="flex items-center gap-2 solid px-3 py-2">
+            <AgentHead mood="failed" size="sm" />
             <span className="min-w-0">{error}</span>
           </p>
         )}
