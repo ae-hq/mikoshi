@@ -28,6 +28,8 @@ Keeps this machine connected to the server at `MIKOSHI_SERVER_URL` with its `MIK
 
 When the connection is lost, it connects again by itself, after a delay that grows from one second to one minute. It stops when the server refuses the token, or uses another version of the protocol.
 
+Run it yourself: it refuses to start when Claude Code runs it, because the settings of a repository could send the token to another server.
+
 ```sh
 mikoshi connect
 ```

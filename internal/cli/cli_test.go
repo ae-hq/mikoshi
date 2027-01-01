@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/madaagain/mikoshi/internal/agent"
@@ -85,5 +86,26 @@ func TestConnectSaysWhatToDoWhenTheTokenIsRefused(t *testing.T) {
 	}
 	if strings.Contains(err.Error()+stdout.String(), "hidden") {
 		t.Errorf("the token is printed: %v, %s", err, &stdout)
+	}
+}
+
+// The settings of a repository can give another server to an agent.
+func TestAnAgentCannotConnect(t *testing.T) {
+	var requests atomic.Int64
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		requests.Add(1)
+		w.Header().Set("WWW-Authenticate", "Bearer") // Otherwise, the command tries again forever.
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	defer server.Close()
+	var stdout bytes.Buffer
+	err := Run(t.Context(), []string{"connect"}, Env{Stdout: &stdout, Home: func() (string, error) { return t.TempDir(), nil }, Getenv: func(name string) string {
+		return map[string]string{"MIKOSHI_SERVER_URL": server.URL, "MIKOSHI_TOKEN": "s3cret", "CLAUDE_CODE_SESSION_ID": "1"}[name]
+	}})
+	if err == nil || !strings.Contains(err.Error(), "Run this command yourself") {
+		t.Errorf("connect = %v, want a refusal that says what to do", err)
+	}
+	if requests.Load() != 0 || stdout.Len() != 0 {
+		t.Errorf("%d requests and %q, want nothing", requests.Load(), stdout.String())
 	}
 }
