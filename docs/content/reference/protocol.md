@@ -8,8 +8,8 @@ editUrl: false
 
 The server and the local program talk with these messages, over the connection of
 [GET /api/connect](../api/#get-apiconnect). The server handles all of
-them. The local program answers the questions it receives, but no command asks one
-yet, its copies never ask for a `detail`, and it sends no `status`.
+them. The local program sends no `status` and no `detail` yet, and its copies never
+ask for one.
 
 ## Format
 
@@ -273,6 +273,7 @@ a change that is not in this table.
 | `unsupported_version` | The two sides do not use the same version of the protocol. |
 | `unknown_team` | The sender is in no team with this ID. The error does not say whether the team exists. |
 | `unavailable_thread` | The ID of the thread cannot be used in this team, or between these two people. |
+| `closed_thread` | The thread is closed, so it takes no new question. |
 | `unknown_teammate` | Nobody else in the team has this name. |
 | `unknown_question` | The sender takes part in no question with this ID. The error does not say whether the question exists. |
 | `refused_state` | The question cannot enter this state now, or not from this sender. |

@@ -36,9 +36,14 @@ answers 404. The ` + "`state`" + ` of the thread is the one
 of its last question, and the one of a message is what the message changed. A message
 without ` + "`from`" + ` comes from the server, which ended the question.`
 
+const closeDetails = `It returns the thread and has the same errors as
+[GET /api/teams/{team}/threads/{thread}](#get-apiteamsteamthreadsthread). A closed thread
+refuses new questions. The ones that it already has can still be answered, and both people
+can still read it. Closing it again changes nothing.`
+
 // teams lists the teams of the owner of a machine.
 func (s *server) teams(w http.ResponseWriter, r *http.Request) {
-	s.read(w, r, "the teams", func(ctx context.Context, machine store.Machine) (any, error) {
+	s.answer(w, r, "the teams", func(ctx context.Context, machine store.Machine) (any, error) {
 		rows, err := s.database.ListTeams(ctx, machine.UserID)
 		answer := protocol.Teams{Teams: make([]protocol.Team, len(rows))}
 		for i, row := range rows {
@@ -50,7 +55,7 @@ func (s *server) teams(w http.ResponseWriter, r *http.Request) {
 
 // teammates lists who else is in a team.
 func (s *server) teammates(w http.ResponseWriter, r *http.Request) {
-	s.read(w, r, "the teammates", func(ctx context.Context, machine store.Machine) (any, error) {
+	s.answer(w, r, "the teammates", func(ctx context.Context, machine store.Machine) (any, error) {
 		team, err := uuid.Parse(r.PathValue("team"))
 		if err != nil {
 			return nil, pgx.ErrNoRows
@@ -74,11 +79,10 @@ func (s *server) teammates(w http.ResponseWriter, r *http.Request) {
 
 // thread returns some messages of a thread.
 func (s *server) thread(w http.ResponseWriter, r *http.Request) {
-	s.read(w, r, "the thread", func(ctx context.Context, machine store.Machine) (any, error) {
-		team, teamErr := uuid.Parse(r.PathValue("team"))
-		id, threadErr := uuid.Parse(r.PathValue("thread"))
-		if teamErr != nil || threadErr != nil {
-			return nil, pgx.ErrNoRows
+	s.answer(w, r, "the thread", func(ctx context.Context, machine store.Machine) (any, error) {
+		team, id, err := threadOf(r)
+		if err != nil {
+			return nil, err
 		}
 		var before *uuid.UUID
 		if value := r.URL.Query().Get("before"); value != "" {
@@ -92,10 +96,31 @@ func (s *server) thread(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// read answers a machine with what a query returns for its owner. The query returns
+// closeThread makes a thread refuse new questions.
+func (s *server) closeThread(w http.ResponseWriter, r *http.Request) {
+	s.answer(w, r, "the thread", func(ctx context.Context, machine store.Machine) (any, error) {
+		team, id, err := threadOf(r)
+		if err != nil {
+			return nil, err
+		}
+		return s.database.Close(ctx, machine.UserID, team, id)
+	})
+}
+
+// threadOf reads the IDs of an address. One that is not valid names nothing.
+func threadOf(r *http.Request) (team, thread uuid.UUID, err error) {
+	team, teamErr := uuid.Parse(r.PathValue("team"))
+	thread, threadErr := uuid.Parse(r.PathValue("thread"))
+	if teamErr != nil || threadErr != nil {
+		return team, thread, pgx.ErrNoRows
+	}
+	return team, thread, nil
+}
+
+// answer gives a machine what a query returns for its owner. The query returns
 // pgx.ErrNoRows for what does not exist and for what the person cannot see: the answer
 // is the same, so nobody learns which one it is.
-func (s *server) read(w http.ResponseWriter, r *http.Request, what string, query func(context.Context, store.Machine) (any, error)) {
+func (s *server) answer(w http.ResponseWriter, r *http.Request, what string, query func(context.Context, store.Machine) (any, error)) {
 	machine, _, ok := s.authenticate(w, r)
 	if !ok {
 		return

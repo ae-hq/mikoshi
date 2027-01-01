@@ -99,6 +99,9 @@ func (a acceptance) question(ctx context.Context, question protocol.Question) (u
 	if thread.TeamID != question.Team || !slices.Contains(people, asker.ID) || !slices.Contains(people, answerer.ID) {
 		return uuid.Nil(), a.refuse(protocol.CodeUnavailableThread, "this thread cannot be used here")
 	}
+	if thread.ClosedAt != nil {
+		return uuid.Nil(), a.refuse(protocol.CodeClosedThread, "this thread is closed")
+	}
 
 	created, err := a.CreateQuestion(ctx, store.CreateQuestionParams{
 		ID: a.id, ThreadID: thread.ID, AskerID: asker.ID, AnswererID: answerer.ID, AskerMachineID: a.from.ID,

@@ -3,9 +3,8 @@ title: Work with several teams
 description: Link each folder to one team, and know what this does not protect.
 ---
 
-> **This cannot be used yet.** The links work, and the local program follows them
-> when it answers a question. But no command asks one yet, and nothing creates the
-> token that the program needs.
+> **This cannot be used yet.** The links work, and the questions and the answers
+> follow them. But nothing creates a team, nor the token that the local program needs.
 
 A person can be in several teams, for example one per company. The folder decides
 the team, never the agent. A folder without a link stays outside of Mikoshi.

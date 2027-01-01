@@ -181,6 +181,10 @@ func (f *fakeDatabase) Thread(_ context.Context, _, _, id uuid.UUID, _ *uuid.UUI
 	return protocol.Thread{ID: id}, nil
 }
 
+func (f *fakeDatabase) Close(_ context.Context, _, _, id uuid.UUID) (protocol.Thread, error) {
+	return protocol.Thread{ID: id, Closed: true}, nil
+}
+
 // join adds the owner of a token to a new team, and returns the ID of the team.
 func (f *fakeDatabase) join(token string) uuid.UUID {
 	f.mu.Lock()

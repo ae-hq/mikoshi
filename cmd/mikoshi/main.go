@@ -34,7 +34,7 @@ func run() int {
 	ctx, stop := signal.NotifyContext(context.Background(), signals...)
 	defer stop()
 
-	err := cli.Run(ctx, os.Args[1:], cli.Env{Stdout: os.Stdout, Getenv: os.Getenv, Home: home})
+	err := cli.Run(ctx, os.Args[1:], cli.Env{Stdin: os.Stdin, Stdout: os.Stdout, Getenv: os.Getenv, Home: home})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "mikoshi:", err)
 	}

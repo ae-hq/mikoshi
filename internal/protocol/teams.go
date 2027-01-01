@@ -10,6 +10,7 @@ const (
 	TeamsPath     = "/api/teams"
 	TeammatesPath = "/api/teams/{team}/teammates"
 	ThreadPath    = "/api/teams/{team}/threads/{thread}"
+	ClosePath     = "/api/teams/{team}/threads/{thread}/close"
 )
 
 // Teams is the answer to TeamsPath.
@@ -42,6 +43,8 @@ type Thread struct {
 	Teammate string    `json:"teammate"`
 	// State is the one of the last question.
 	State State `json:"state"`
+	// Closed tells whether the thread refuses new questions.
+	Closed bool `json:"closed"`
 	// Messages holds the last ones, the oldest first.
 	Messages []ThreadMessage `json:"messages"`
 	// More tells whether there are older messages.

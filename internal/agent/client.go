@@ -67,9 +67,30 @@ func call[Answer any](ctx context.Context, c Client, path string, request any) (
 	return answer, failure
 }
 
+// errCut means that the program had the command, but not whether it did it.
+var errCut = Failure{NotRunning, "Mikoshi stopped before it answered. Its owner can start it with \"mikoshi connect\", in a terminal."}
+
 func explainCall(err error) error {
 	if dial, ok := errors.AsType[*net.OpError](err); ok && dial.Op == "dial" {
 		return Failure{NotRunning, "Mikoshi does not run on this machine. Its owner can start it with \"mikoshi connect\", in a terminal."}
 	}
-	return Failure{NotRunning, "Mikoshi stopped before it answered. Its owner can start it with \"mikoshi connect\", in a terminal."}
+	return errCut
+}
+
+// Close makes a thread refuse new questions.
+func (c Client) Close(ctx context.Context, id uuid.UUID) (protocol.Thread, error) {
+	return call[protocol.Thread](ctx, c, closePath, threadRequest{Caller: c.Caller, Thread: id})
+}
+
+// Ask sends a question, and returns its answer when it comes in time.
+func (c Client) Ask(ctx context.Context, request Request) (Reply, error) {
+	request.Caller = c.Caller
+	reply, err := call[Reply](ctx, c, askPath, request)
+	if ctx.Err() != nil {
+		return reply, Failure{Unexpected, "Interrupted before the answer. " + maybeSent(request.Thread)}
+	}
+	if errors.Is(err, errCut) {
+		return reply, Failure{NotRunning, "Mikoshi stopped before the answer. " + maybeSent(request.Thread)}
+	}
+	return reply, err
 }

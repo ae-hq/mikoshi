@@ -13,6 +13,7 @@ import (
 	"net"
 	"path/filepath"
 	"time"
+	"uuid"
 
 	"github.com/madaagain/mikoshi/internal/protocol"
 )
@@ -38,9 +39,9 @@ type Program struct {
 	// ServerURL must use HTTPS outside this machine, because the token goes there.
 	ServerURL string
 	Token     string
-	// Answer answers a question that the machine receives. It returns the final state
-	// of the question, and a text that can leave the machine.
-	Answer func(ctx context.Context, question protocol.Question) (protocol.State, string)
+	// Answer answers a question that the machine receives, given with its ID. It returns
+	// the final state of the question, and a text that can leave the machine.
+	Answer func(ctx context.Context, id uuid.UUID, question protocol.Question) (protocol.State, string)
 	// Place finds the team of a command, and the folder of its project. Without it, the
 	// program does not answer the commands of this machine.
 	Place func(ctx context.Context, caller Caller) (Place, error)

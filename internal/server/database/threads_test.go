@@ -150,3 +150,36 @@ func TestPagesOfMessagesWithTheSameDateLoseNothing(t *testing.T) {
 		t.Errorf("the pages hold %d messages: %v, want %d: %v", len(got), got, len(want), want)
 	}
 }
+
+func TestAClosedThreadTakesNoNewQuestion(t *testing.T) {
+	o := newOffice(t)
+	asked := o.question("bob")
+	body := asked.Body.(protocol.Question)
+	o.accept(o.alice, asked, o.bob)
+	for name, reader := range map[string]store.Machine{"carol": o.carol, "mallory": o.mallory} {
+		if _, err := o.store.Close(t.Context(), reader.UserID, o.team, body.Thread); !errors.Is(err, pgx.ErrNoRows) {
+			t.Errorf("%s closes the thread: %v", name, err)
+		}
+	}
+	if got := o.read(o.alice, body.Thread, nil); got.Closed {
+		t.Error("the thread is closed")
+	}
+	for _, reader := range []store.Machine{o.bob, o.alice} {
+		got, err := o.store.Close(t.Context(), reader.UserID, o.team, body.Thread)
+		if err != nil || !got.Closed || len(got.Messages) != 1 {
+			t.Errorf("Close() = %+v, %v", got, err)
+		}
+	}
+	for _, from := range []store.Machine{o.alice, o.bob} {
+		teammate := map[string]string{"alice": "bob", "bob": "alice"}[from.Name]
+		o.refuse(from, protocol.New(protocol.Question{Team: o.team, Thread: body.Thread, Teammate: teammate, Parts: text("Why?")}), protocol.CodeClosedThread)
+	}
+	// The question that was already there continues, even when it is sent again.
+	o.accept(o.alice, asked, o.bob)
+	o.receive(o.bob)
+	o.accept(o.bob, update(asked.ID, protocol.StateCompleted), o.alice)
+	o.leave(o.alice)
+	if _, err := o.store.Close(t.Context(), o.alice.UserID, o.team, body.Thread); !errors.Is(err, pgx.ErrNoRows) {
+		t.Errorf("someone who left closes the thread: %v", err)
+	}
+}
