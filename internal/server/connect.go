@@ -30,9 +30,8 @@ const (
 	pingInterval = 30 * time.Second
 	pingTimeout  = 10 * time.Second
 
-	// A large message takes longer, up to one second for each slowest bytes.
+	// A large message takes longer, up to one second for each protocol.SlowestNetwork bytes.
 	sendTimeout = 10 * time.Second
-	slowest     = 8 * 1024
 
 	queryTimeout = 5 * time.Second
 
@@ -83,7 +82,7 @@ is cut off without one of them.
 | %d | The same machine opened another connection. |
 | %d | The version of the protocol is not supported. |`,
 	int(pingInterval.Seconds()), int(pingTimeout.Seconds()), int((pingInterval + pingTimeout).Seconds()),
-	int(sendTimeout.Seconds())+protocol.MaxSize/slowest, slowest/1024,
+	int(sendTimeout.Seconds())+protocol.MaxSize/protocol.SlowestNetwork, protocol.SlowestNetwork/1024,
 	stopping.code, tooBig.code, uncheckable.code, int(checkLimit.Minutes()),
 	revoked.code, replaced.code, unsupportedVersion.code)
 

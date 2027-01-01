@@ -55,7 +55,7 @@ func TestTeams(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			server := httptest.NewServer(test.answer)
 			defer server.Close()
-			got, err := Program{ServerURL: server.URL, Token: "a-token"}.Teams(t.Context())
+			got, err := (&Program{ServerURL: server.URL, Token: "a-token"}).Teams(t.Context())
 			if test.err != "" {
 				if err == nil || !strings.Contains(err.Error(), test.err) || strings.Contains(err.Error(), "a-token") {
 					t.Errorf("Teams() = %v, want an error with %q", err, test.err)
@@ -67,7 +67,7 @@ func TestTeams(t *testing.T) {
 			}
 		})
 	}
-	if _, err := (Program{ServerURL: "http://127.0.0.1:1", Token: "a-token"}).Teams(t.Context()); err == nil || errors.Is(err, ErrTokenRefused) {
+	if _, err := (&Program{ServerURL: "http://127.0.0.1:1", Token: "a-token"}).Teams(t.Context()); err == nil || errors.Is(err, ErrTokenRefused) {
 		t.Errorf("no server: Teams() = %v, want a network error", err)
 	}
 }

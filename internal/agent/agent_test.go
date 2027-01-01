@@ -61,7 +61,7 @@ func (n *network) start(t *testing.T) (done <-chan error, stop func()) {
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 	ended := make(chan error, 1)
-	program := Program{ServerURL: "http://mikoshi.test", Token: token, dialer: n.dial}
+	program := &Program{ServerURL: "http://mikoshi.test", Token: token, Pending: t.TempDir(), dialer: n.dial}
 	go func() { ended <- program.Run(ctx) }()
 	return ended, cancel
 }
@@ -513,7 +513,7 @@ func TestAnUnknownCertificateIsRefused(t *testing.T) {
 		t.Error("the token was sent")
 	}))
 	defer httpServer.Close()
-	_, err := Program{ServerURL: httpServer.URL, Token: token}.connect(t.Context())
+	_, err := (&Program{ServerURL: httpServer.URL, Token: token}).connect(t.Context())
 	if _, ok := errors.AsType[*tls.CertificateVerificationError](err); !ok {
 		t.Errorf("connect() = %v, want an error about the certificate", err)
 	}
@@ -625,7 +625,7 @@ func TestTheSizeOfTheHeadersIsLimited(t *testing.T) {
 			w.Header().Set("X-Large", strings.Repeat("a", 2*maxHeaderSize))
 			w.WriteHeader(http.StatusServiceUnavailable)
 		})
-		_, err := Program{ServerURL: "http://mikoshi.test", Token: token, dialer: n.dial}.connect(t.Context())
+		_, err := (&Program{ServerURL: "http://mikoshi.test", Token: token, dialer: n.dial}).connect(t.Context())
 		if err == nil || strings.Contains(err.Error(), "503") {
 			t.Errorf("connect() = %v, want an error about the size of the headers", err)
 		}

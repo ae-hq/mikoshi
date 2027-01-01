@@ -8,7 +8,7 @@ editUrl: false
 
 A session knows everything it has read, secrets included, and its copy can repeat
 them. The filter replaces the secrets of a text with `[secret removed]`. It runs on the
-machine, before the text leaves it. Nothing sends questions or answers yet.
+machine, on each question and each answer, before the text leaves it.
 
 When the filter fails, for example because a blocked file is too large to be read, the
 text is not sent at all.

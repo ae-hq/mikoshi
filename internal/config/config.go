@@ -46,7 +46,7 @@ var token = Variable{
 var answerTimeout = Variable{
 	Name:        "MIKOSHI_ANSWER_TIMEOUT",
 	Default:     "5m",
-	Description: "How long a copy of a session can take to answer a question, such as 90s or 5m. At least one second. No question starts a copy yet.",
+	Description: "How long a copy of a session can take to answer a question, such as 90s or 5m. At least one second.",
 }
 
 var questionExpiry = Variable{
@@ -59,6 +59,9 @@ var questionExpiry = Variable{
 // gives it to the commands that it runs. CLAUDECODE is also in the terminal of some
 // editors, where a person types.
 const claudeSession = "CLAUDE_CODE_SESSION_ID"
+
+// claudeFolder is not one of Variables either: it belongs to Claude Code.
+const claudeFolder = "CLAUDE_CONFIG_DIR"
 
 // RunByAgent tells whether an agent runs this command.
 func RunByAgent(getenv func(string) string) bool { return getenv(claudeSession) != "" }
@@ -94,12 +97,14 @@ type Agent struct {
 	Token     string
 	// AnswerTimeout is how long a copy of a session can run.
 	AnswerTimeout time.Duration
+	// ClaudeFolder is where Claude Code keeps its files, when it is not in ~/.claude.
+	ClaudeFolder string
 }
 
 // LoadAgent reads the configuration through getenv, usually os.Getenv. Its
 // errors never contain the values, which can be secret.
 func LoadAgent(getenv func(string) string) (Agent, error) {
-	agent := Agent{ServerURL: serverURL.value(getenv), Token: token.value(getenv)}
+	agent := Agent{ServerURL: serverURL.value(getenv), Token: token.value(getenv), ClaudeFolder: getenv(claudeFolder)}
 	// A default address could send the token to another program of this machine.
 	if agent.ServerURL == "" {
 		return Agent{}, fmt.Errorf("%s is missing", serverURL.Name)

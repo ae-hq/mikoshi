@@ -19,7 +19,7 @@ const (
 )
 
 // Teams asks the server for the teams of the owner of this machine.
-func (p Program) Teams(ctx context.Context) ([]protocol.Team, error) {
+func (p *Program) Teams(ctx context.Context) ([]protocol.Team, error) {
 	ctx, cancel := context.WithTimeout(ctx, teamsTimeout)
 	defer cancel()
 	address, err := url.JoinPath(p.ServerURL, protocol.TeamsPath)

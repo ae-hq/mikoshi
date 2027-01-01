@@ -94,7 +94,7 @@ func TestRealClaude(t *testing.T) {
 		{"Create a file named made.txt with any content.", "", ""},
 	} {
 		group.Go(func() {
-			got, err := runner.Ask(t.Context(), original, test.question)
+			got, err := ask(t.Context(), runner, original, test.question)
 			if err != nil {
 				t.Errorf("%s: %v", test.question, err)
 				return

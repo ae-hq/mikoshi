@@ -1,9 +1,10 @@
 ---
 title: Planned design
-description: What Mikoshi is meant to become. None of this works yet.
+description: What Mikoshi is meant to become, and the part that already works.
 ---
 
-> **Not built yet.** This page describes the goal, not the current state. The
+> **Mostly not built yet.** This page describes the goal, and says so when a part
+> already works. The
 > [milestones](https://github.com/madaagain/mikoshi/milestones) track what is left
 > to build.
 
@@ -24,7 +25,8 @@ a question:
 3. That program starts a read-only copy of the teammate's current session.
 4. The copy answers, and the answer goes back the same way.
 
-The teammate's own session is never interrupted.
+The teammate's own session is never interrupted. These four steps work, but no
+command asks a question yet.
 [Session copies](../contributing/session-copies/) reports the tests behind step 3
 and their limits.
 
@@ -98,6 +100,10 @@ question before it confirms it, and keeps it until the machine is back. This par
 - **One answer at most.** Each message is delivered until the machine confirms it,
   and its ID tells the machine that it already has it. Only one machine of a person
   can answer a question.
+- **A restart does not lose a question.** The local program keeps the questions that
+  it has not answered in `~/.mikoshi/questions`, and continues when it starts again.
+- **A person cannot be flooded.** Two copies run at once, and up to 100 questions
+  wait. The local program refuses the next ones.
 - **No question stays open forever.** After three days by default, the server ends
   it and tells the one who asked. A canceled or expired question is not delivered
   anymore.
@@ -154,14 +160,14 @@ Claude Code comes first, then Codex.
 
 ## Parts
 
-| Part                | Folder                     | State                                                    |
-| ------------------- | -------------------------- | -------------------------------------------------------- |
-| Server              | `internal/server`          | Docs, machine connections, delivery of the questions     |
-| Local program       | `internal/agent`           | Stays connected, links folders to teams, answers nothing |
-| Shared messages     | `internal/protocol`        | [Format](../reference/protocol/) used by the server      |
-| Web app             | `apps/web`                 | One static page                                          |
-| Design system       | `packages/ui`              | First components                                         |
-| Database (Postgres) | `internal/server/database` | Machines, teams, questions and their messages            |
+| Part                | Folder                     | State                                                |
+| ------------------- | -------------------------- | ---------------------------------------------------- |
+| Server              | `internal/server`          | Docs, machine connections, delivery of the questions |
+| Local program       | `internal/agent`           | Links folders to teams, answers with session copies  |
+| Shared messages     | `internal/protocol`        | [Format](../reference/protocol/) used by the server  |
+| Web app             | `apps/web`                 | One static page                                      |
+| Design system       | `packages/ui`              | First components                                     |
+| Database (Postgres) | `internal/server/database` | Machines, teams, questions and their messages        |
 
 The server and the local program ship as one binary, which will also contain the
 web app.

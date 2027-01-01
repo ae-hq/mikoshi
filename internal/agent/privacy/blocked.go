@@ -121,6 +121,30 @@ func ReadBlocked(folder string) (Blocked, error) {
 	}
 }
 
+// AddFolder also blocks a folder inside the one of the session, from its relative path.
+func (b *Blocked) AddFolder(inside string) error {
+	segments := []string{"."}
+	for _, segment := range split(inside) {
+		segments = append(segments, strings.Map(func(r rune) rune {
+			// A pattern would read these characters in another way.
+			if r == utf8.RuneError || strings.ContainsRune(`\[](){}:*!#`, r) || unicode.IsControl(r) || unicode.IsSpace(r) {
+				return '?'
+			}
+			return r
+		}, segment))
+	}
+	written := forms(segments)
+	for _, form := range written {
+		rule := "Read(" + form + ")"
+		b.rules = append(b.rules, rule)
+		b.size += len(rule) + len(`"",`)
+	}
+	if written == nil || b.size > maxRules {
+		return fmt.Errorf("the folder %q cannot be blocked: there are too many patterns", inside)
+	}
+	return nil
+}
+
 // add keeps what is left of a pattern once the path that leads to the folder is
 // removed from it.
 func (b *Blocked) add(seen map[string]bool, pattern string, below []string) {

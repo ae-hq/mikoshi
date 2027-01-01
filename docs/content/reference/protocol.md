@@ -7,9 +7,9 @@ editUrl: false
 <!-- Generated from internal/protocol by "make generate". Do not edit. -->
 
 The server and the local program talk with these messages, over the connection of
-[GET /api/connect](../api/#get-apiconnect). The server handles all of them. For
-now, the local program only sends `hello` and `error`: it asks nothing and answers
-nothing yet.
+[GET /api/connect](../api/#get-apiconnect). The server handles all of
+them. The local program answers the questions it receives, but no command asks one
+yet, its copies never ask for a `detail`, and it sends no `status`.
 
 ## Format
 

@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"slices"
 	"time"
+	"uuid"
 
 	"github.com/madaagain/mikoshi/internal/agent/session"
 	"github.com/madaagain/mikoshi/internal/protocol"
@@ -195,6 +196,51 @@ func (l Links) FindForSession(s session.Session) (Link, error) {
 		}
 	}
 	return link, nil
+}
+
+// OtherTeamsIn returns the folders inside another one that do not belong to a team, with
+// their relative paths. In a worktree, the links inside its repository count too. The
+// worktrees inside the folder are left out, unless they have links of their own.
+func (l Links) OtherTeamsIn(folder string, team uuid.UUID) ([]string, error) {
+	folder, err := resolve(folder)
+	if err != nil {
+		return nil, err
+	}
+	places, err := placesOf(folder)
+	if err != nil {
+		return nil, err
+	}
+	var found []string
+	for _, c := range l.changes {
+		if c.Team == nil || c.Team.ID == team {
+			continue
+		}
+		for _, same := range places.same {
+			inside := pathFrom(same, c.Folder)
+			if inside == "" || slices.Contains(found, inside) {
+				continue
+			}
+			// When the team of a folder is not certain, nobody reads it.
+			if now, err := l.Find(filepath.Join(folder, inside)); err != nil || now.Team.ID != team {
+				found = append(found, inside)
+			}
+		}
+	}
+	return found, nil
+}
+
+// pathFrom returns the path that leads from a folder to another one under it, or nothing.
+func pathFrom(top place, folder string) string {
+	inside := ""
+	for current := folder; ; current = filepath.Dir(current) {
+		if placeOf(current).is(top) {
+			return inside
+		}
+		if current == filepath.Dir(current) {
+			return ""
+		}
+		inside = filepath.Join(filepath.Base(current), inside)
+	}
 }
 
 // history is the changes that concern a folder.

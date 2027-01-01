@@ -61,7 +61,7 @@ echo '`+success+`'`)
 	original := newSession(t)
 	blockContracts(t, original.Folder, "/contracts")
 	question := "/clear `id` $(id) \"q\" 's' \\n $HOME ; | & %s é 😀\n--version\n"
-	got, err := NewRunner(time.Minute).Ask(t.Context(), original, question)
+	got, err := ask(t.Context(), NewRunner(time.Minute), original, question)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +109,7 @@ func TestNoCopyStartsWithoutTheListOfBlockedFiles(t *testing.T) {
 	out := fakeClaude(t, current, `touch "$OUT/started"; echo '`+success+`'`)
 	original := newSession(t)
 	blockContracts(t, original.Folder, "!.env")
-	if _, err := NewRunner(time.Minute).Ask(t.Context(), original, "Why?"); !errors.Is(err, ErrFailed) || !strings.Contains(err.Error(), "line 1") {
+	if _, err := ask(t.Context(), NewRunner(time.Minute), original, "Why?"); !errors.Is(err, ErrFailed) || !strings.Contains(err.Error(), "line 1") {
 		t.Errorf("Ask() = %v, want a failure about the line", err)
 	}
 	if exists(filepath.Join(out, "started")) {
@@ -125,7 +125,7 @@ func TestVersionsOfClaude(t *testing.T) {
 	} {
 		t.Run(version, func(t *testing.T) {
 			out := fakeClaude(t, version, `touch "$OUT/started"; echo '`+success+`'`)
-			_, err := NewRunner(time.Minute).Ask(t.Context(), newSession(t), "Why?")
+			_, err := ask(t.Context(), NewRunner(time.Minute), newSession(t), "Why?")
 			if !errors.Is(err, want) {
 				t.Errorf("Ask() = %v, want %v", err, want)
 			}
@@ -136,7 +136,7 @@ func TestVersionsOfClaude(t *testing.T) {
 	}
 	t.Run("not installed", func(t *testing.T) {
 		t.Setenv("PATH", t.TempDir())
-		if _, err := NewRunner(time.Minute).Ask(t.Context(), newSession(t), "Why?"); !errors.Is(err, session.ErrNotInstalled) {
+		if _, err := ask(t.Context(), NewRunner(time.Minute), newSession(t), "Why?"); !errors.Is(err, session.ErrNotInstalled) {
 			t.Errorf("Ask() = %v, want %v", err, session.ErrNotInstalled)
 		}
 	})
@@ -156,7 +156,7 @@ func TestACopyThatFails(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			fakeClaude(t, current, test.script)
-			_, err := NewRunner(time.Minute).Ask(t.Context(), newSession(t), "Why?")
+			_, err := ask(t.Context(), NewRunner(time.Minute), newSession(t), "Why?")
 			if !errors.Is(err, ErrFailed) || !strings.Contains(err.Error(), test.want) {
 				t.Errorf("Ask() = %.300v, want a failure about %q", err, test.want)
 			}
@@ -165,7 +165,7 @@ func TestACopyThatFails(t *testing.T) {
 	t.Run("folder that disappeared", func(t *testing.T) {
 		fakeClaude(t, current, `echo '`+success+`'`)
 		gone := session.Session{ID: uuid.New(), Folder: filepath.Join(t.TempDir(), "gone")}
-		if _, err := NewRunner(time.Minute).Ask(t.Context(), gone, "Why?"); !errors.Is(err, ErrFailed) {
+		if _, err := ask(t.Context(), NewRunner(time.Minute), gone, "Why?"); !errors.Is(err, ErrFailed) {
 			t.Errorf("Ask() = %v, want %v", err, ErrFailed)
 		}
 	})
@@ -206,7 +206,7 @@ func TestNoProcessIsLeft(t *testing.T) {
 	t.Run("after the time limit", func(t *testing.T) {
 		out := fakeClaude(t, current, `trap '' TERM INT HUP; `+spawns+`wait`)
 		start := time.Now()
-		_, err := NewRunner(time.Second).Ask(t.Context(), newSession(t), "Why?")
+		_, err := ask(t.Context(), NewRunner(time.Second), newSession(t), "Why?")
 		if took := time.Since(start); !errors.Is(err, ErrTimeout) || took > 8*time.Second {
 			t.Errorf("Ask() = %v after %v, want %v", err, took, ErrTimeout)
 		}
@@ -217,14 +217,14 @@ func TestNoProcessIsLeft(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		go func() { waitFor(t, filepath.Join(out, "ready")); cancel() }()
-		if _, err := NewRunner(time.Minute).Ask(ctx, newSession(t), "Why?"); !errors.Is(err, context.Canceled) {
+		if _, err := ask(ctx, NewRunner(time.Minute), newSession(t), "Why?"); !errors.Is(err, context.Canceled) {
 			t.Errorf("Ask() = %v, want %v", err, context.Canceled)
 		}
 		wantNoProcess(t, out)
 	})
 	t.Run("after an answer", func(t *testing.T) {
 		out := fakeClaude(t, current, spawns+`echo '`+success+`'`)
-		if got, err := NewRunner(time.Minute).Ask(t.Context(), newSession(t), "Why?"); err != nil || got.Text != "The bank." {
+		if got, err := ask(t.Context(), NewRunner(time.Minute), newSession(t), "Why?"); err != nil || got.Text != "The bank." {
 			t.Errorf("Ask() = %+v, %v, want the answer", got, err)
 		}
 		wantNoProcess(t, out)
@@ -240,7 +240,7 @@ func TestUnusualAnswers(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			fakeClaude(t, current, script)
 			question := strings.Repeat("Why? ", 1<<20)
-			if got, err := NewRunner(time.Minute).Ask(t.Context(), newSession(t), question); err != nil || got.Text != "The bank." {
+			if got, err := ask(t.Context(), NewRunner(time.Minute), newSession(t), question); err != nil || got.Text != "The bank." {
 				t.Errorf("Ask() = %+v, %v, want the answer", got, err)
 			}
 		})
@@ -255,7 +255,7 @@ func TestCopiesAtTheSameTime(t *testing.T) {
 	const count = 6
 	for range count {
 		group.Go(func() {
-			if _, err := runner.Ask(t.Context(), newSession(t), "Why?"); err != nil {
+			if _, err := ask(t.Context(), runner, newSession(t), "Why?"); err != nil {
 				t.Error(err)
 			}
 		})
@@ -274,9 +274,13 @@ func TestAQuestionStopsWaitingWhenItIsCanceled(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Millisecond)
 	defer cancel()
-	if _, err := runner.Ask(ctx, newSession(t), "Why?"); !errors.Is(err, context.DeadlineExceeded) || errors.Is(err, ErrTimeout) {
+	if _, err := ask(ctx, runner, newSession(t), "Why?"); !errors.Is(err, context.DeadlineExceeded) || errors.Is(err, ErrTimeout) {
 		t.Errorf("Ask() = %v, want %v", err, context.DeadlineExceeded)
 	}
+}
+
+func ask(ctx context.Context, runner *Runner, original session.Session, question string) (Answer, error) {
+	return runner.Ask(ctx, func(context.Context) (session.Session, []string, error) { return original, nil, nil }, question)
 }
 
 // plantClaude writes a claude command in a folder, without changing the PATH.
@@ -304,7 +308,7 @@ echo "$version" > '`+out+`/started'; echo '`+success+`'`)
 	if err := os.WriteFile(filepath.Join(original.Folder, ".tool-versions"), []byte("2.1.100"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	_, err := NewRunner(time.Minute).Ask(t.Context(), original, "Why?")
+	_, err := ask(t.Context(), NewRunner(time.Minute), original, "Why?")
 	if !errors.Is(err, ErrTooOld) {
 		t.Errorf("Ask() = %v, want %v", err, ErrTooOld)
 	}
@@ -326,7 +330,7 @@ func TestACancellationIsNotAFailure(t *testing.T) {
 		cancel()
 		// A free slot and a canceled context are both ready: the choice is random.
 		for range 20 {
-			_, err := NewRunner(time.Minute).Ask(ctx, newSession(t), "Why?")
+			_, err := ask(ctx, NewRunner(time.Minute), newSession(t), "Why?")
 			if wantCanceled(t, err, context.Canceled); t.Failed() {
 				break
 			}
@@ -346,21 +350,21 @@ func TestACancellationIsNotAFailure(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		go func() { waitFor(t, filepath.Join(out, "ready")); cancel() }()
-		_, err := NewRunner(time.Minute).Ask(ctx, newSession(t), "Why?")
+		_, err := ask(ctx, NewRunner(time.Minute), newSession(t), "Why?")
 		wantCanceled(t, err, context.Canceled)
 	})
 	t.Run("deadline of the caller during the version check", func(t *testing.T) {
 		slowVersion(t)
 		ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
 		defer cancel()
-		_, err := NewRunner(time.Minute).Ask(ctx, newSession(t), "Why?")
+		_, err := ask(ctx, NewRunner(time.Minute), newSession(t), "Why?")
 		wantCanceled(t, err, context.DeadlineExceeded)
 	})
 	t.Run("deadline of the caller during the copy", func(t *testing.T) {
 		fakeClaude(t, current, `sleep 60`)
 		ctx, cancel := context.WithTimeout(t.Context(), time.Second)
 		defer cancel()
-		_, err := NewRunner(time.Minute).Ask(ctx, newSession(t), "Why?")
+		_, err := ask(ctx, NewRunner(time.Minute), newSession(t), "Why?")
 		wantCanceled(t, err, context.DeadlineExceeded)
 	})
 }

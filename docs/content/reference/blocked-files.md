@@ -9,7 +9,7 @@ editUrl: false
 A copy of a session only reads the folder of that session. In this folder, the files
 below stay blocked, whatever the question says. Claude Code applies these rules
 itself, to its Read, Grep and Glob tools. They are not instructions that a question
-could change. Nothing sends questions to a copy yet.
+could change.
 
 ## Always blocked
 
