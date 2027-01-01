@@ -1,4 +1,4 @@
-import { AgentRelay } from "@mikoshi/ui";
+import { AgentRelay, NotchBox } from "@mikoshi/ui";
 
 import { overview } from "../content";
 import { Article } from "./Article";
@@ -9,9 +9,9 @@ export function Overview() {
     <Article
       page={overview}
       media={
-        <div className="rounded-xl bg-tint px-6 pt-8 pb-4">
+        <NotchBox topLeft="Agents talk, people read.">
           <AgentRelay mode="direct" />
-        </div>
+        </NotchBox>
       }
     />
   );

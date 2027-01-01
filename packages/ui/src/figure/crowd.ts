@@ -1,5 +1,5 @@
+import { type Agent, AGENTS } from "./agents";
 import type { Figure } from "./drawFigure";
-import { type Agent, LOGOS } from "./logos";
 
 export type Position = { x: number; y: number };
 export type Box = { left: number; top: number; right: number; bottom: number };
@@ -33,7 +33,7 @@ export type Runner = Figure & {
   glance: number;
 };
 
-const AGENTS = Object.keys(LOGOS) as Agent[];
+const NAMES = Object.keys(AGENTS) as Agent[];
 const ARRIVED = 6;
 const NOTICES = 20;
 const GIVES_UP_AFTER = 0.4;
@@ -43,12 +43,16 @@ const TRIES_AGAIN_AFTER = 1.2;
 const POINTER = 50;
 /** From the feet to the middle of the body, which is what comes to the pointer. */
 const WAIST = 50;
+/** From the feet to the tips of the ears, with some air above. */
+const HEADROOM = 120;
+/** From the feet to the side of someone who runs. */
+const SIDE = 44;
 /** Rounds of pushing per frame. One push can create another. */
 const ROUNDS = 8;
 /** The narrowest passage between text and the edge of the page. */
 const PASSAGE = 40;
 /** Average distance between two homes. */
-const SPACING = 114;
+const SPACING = 140;
 /** Lets a runner follow the side of a box without counting as inside it. */
 const EDGE = 2;
 
@@ -57,9 +61,9 @@ const clamp = (value: number, low: number, high: number) => Math.max(low, Math.m
 
 /** Where the feet can be with the whole figure visible. */
 const stageOf = (scale: number, { width, height }: World): Box => ({
-  left: 36 * scale,
-  top: 108 * scale,
-  right: width - 36 * scale,
+  left: SIDE * scale,
+  top: HEADROOM * scale,
+  right: width - SIDE * scale,
   bottom: height - 8 * scale,
 });
 
@@ -74,10 +78,10 @@ const isOn = ({ x, y }: Position, { left, top, right, bottom }: Box) =>
 /** The box to keep the feet out of, so that the whole figure avoids the obstacle. */
 function grow({ left, top, right, bottom }: Box, scale: number): Box {
   return {
-    left: left - 36 * scale,
+    left: left - SIDE * scale,
     top: top - 8 * scale,
-    right: right + 36 * scale,
-    bottom: bottom + 109 * scale,
+    right: right + SIDE * scale,
+    bottom: bottom + HEADROOM * scale,
   };
 }
 
@@ -161,9 +165,9 @@ function findGround(scale: number, world: World): Box {
   const bottom = world.height - 12 * scale;
   const top = bottom - lowest > 60 * scale ? lowest : 0;
   return {
-    left: 40 * scale,
-    top: Math.max(top, 108 * scale),
-    right: world.width - 40 * scale,
+    left: SIDE * scale,
+    top: Math.max(top, HEADROOM * scale),
+    right: world.width - SIDE * scale,
     bottom,
   };
 }
@@ -198,7 +202,8 @@ function findHomes(count: number, scale: number, world: World): Position[] {
 /** Someone who waits outside. It gets its place and its home from fitCrowd. */
 function createRunner(index: number, random: () => number): Runner {
   return {
-    agent: AGENTS[index % AGENTS.length] ?? "claude",
+    who: NAMES[index % NAMES.length] ?? "claude",
+    owner: index % 2 === 0 ? "mine" : "theirs",
     x: 0,
     y: 0,
     scale: 1,
@@ -206,7 +211,7 @@ function createRunner(index: number, random: () => number): Runner {
     phase: random() * Math.PI * 2,
     stride: 0,
     home: { x: 0, y: 0 },
-    radius: 29 + random() * 12,
+    radius: 41 + random() * 10,
     reach: 220 + random() * 80,
     speed: 290 + random() * 60,
     reaction: 0.1 + random() * 0.4,

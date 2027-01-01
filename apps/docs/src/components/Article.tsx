@@ -17,8 +17,8 @@ export function Article({ page: { title, description, Content }, media }: Articl
   return (
     <article className="flex flex-col gap-8">
       <header className="flex flex-col gap-3">
-        <h1 className="text-title font-medium text-balance">{title}</h1>
-        <p className="text-lg text-pretty text-muted-foreground">{description}</p>
+        <h1 className="text-title text-balance">{title}</h1>
+        <p className="text-lg text-pretty">{description}</p>
       </header>
       {media}
       <Prose>

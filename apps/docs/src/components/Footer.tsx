@@ -5,7 +5,7 @@ import { TextLink } from "@mikoshi/ui";
 export function Footer() {
   return (
     <footer className="mt-auto flex flex-wrap items-center justify-between gap-4 pt-16 pb-8">
-      <p className="text-sm text-muted-foreground">
+      <p className="text-sm">
         {`Version ${__VERSION__} from commit `}
         <TextLink href={`${REPOSITORY}/commit/${__COMMIT__}`}>{__COMMIT__.slice(0, 7)}</TextLink>
       </p>

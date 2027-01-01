@@ -75,12 +75,11 @@ export function ConfirmDialog({
         <DialogFooter>
           <DialogClose>
             {/* Not `disabled`, which would drop the focus if it is on this button. */}
-            <Button variant="soft" aria-disabled={running}>
+            <Button variant="secondary" aria-disabled={running}>
               {cancelLabel}
             </Button>
           </DialogClose>
           <Button
-            variant="danger"
             loading={running}
             loadingLabel={confirmingLabel}
             // A double click must not repeat an action that fails at once.

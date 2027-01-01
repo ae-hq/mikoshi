@@ -11,11 +11,11 @@ export function PageRow({ page: { path, title, description } }: PageRowProps) {
   return (
     <a
       href={linkTo(path)}
-      className="flex interactive items-start justify-between gap-6 rounded-xl border-line border-border bg-surface p-5"
+      className="interactive flex items-start justify-between gap-6 border-line border-foreground bg-canvas p-5"
     >
       <span className="flex flex-col gap-1">
-        <span className="font-medium">{title}</span>
-        <span className="text-sm text-muted-foreground">{description}</span>
+        <span className="text-lg">{title}</span>
+        <span className="text-sm">{description}</span>
       </span>
       <Icon name="arrow-right" size="sm" />
     </a>

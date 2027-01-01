@@ -34,7 +34,7 @@ const meta = {
           </DialogHeader>
           <DialogFooter>
             <DialogClose>
-              <Button variant="soft">Cancel</Button>
+              <Button variant="secondary">Cancel</Button>
             </DialogClose>
             <Button>Confirm</Button>
           </DialogFooter>

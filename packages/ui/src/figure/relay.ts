@@ -2,7 +2,7 @@ import type { Figure } from "./drawFigure";
 
 /** A person carries the messages by hand, or they fly from one agent to the other. */
 export type RelayMode = "carried" | "direct";
-export type Sheet = { x: number; y: number; tilt: number; kind: "question" | "answer" };
+type Sheet = { x: number; y: number; kind: "question" | "answer" };
 export type Relay = { left: Figure; right: Figure; person: Figure; sheet: Sheet; scale: number };
 
 type Size = { width: number; height: number };
@@ -15,19 +15,26 @@ const THROW = 0.35;
 
 /** A stride of the run covers this distance. */
 const STRIDE = 92;
-/** The arm in front points forward at this step of the run. */
-const ARM_FORWARD = Math.PI * 1.5;
 
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
 const smooth = (value: number) => value * value * (3 - 2 * value);
 
-function layout({ width, height }: Size) {
-  const scale = Math.min(height / 140, width / 330);
-  const y = height - 9 * scale;
-  const stand = { y, scale, phase: 0.9, stride: 0 };
-  const left: Figure = { ...stand, agent: "codex", x: 40 * scale, facing: 1 };
-  const right: Figure = { ...stand, agent: "claude", x: width - 40 * scale, facing: -1 };
-  const person: Figure = { ...stand, agent: "person", x: width / 2, facing: 1 };
+/** How large the figures can be in this room. */
+export const relayScale = ({ width, height }: Size) => Math.min(height / 140, width / 330);
+
+function layout({ width, height }: Size, scale: number) {
+  const y = height - 4 * scale;
+  const stand = { y, scale, phase: 0, stride: 0 };
+  const theirs = { ...stand, owner: "theirs" } as const;
+  const left: Figure = { ...theirs, who: "codex", x: 48 * scale, facing: 1 };
+  const right: Figure = {
+    ...stand,
+    who: "claude",
+    owner: "mine",
+    x: width - 48 * scale,
+    facing: -1,
+  };
+  const person: Figure = { ...theirs, who: "person", x: width / 2, facing: 1 };
   return { scale, left, right, person };
 }
 
@@ -43,10 +50,10 @@ function trip(seconds: number, moving: number, waiting: number) {
   };
 }
 
-function carried(seconds: number, size: Size): Relay {
-  const { scale, left, right, person } = layout(size);
-  const start = left.x + 60 * scale;
-  const length = right.x - 60 * scale - start;
+function carried(seconds: number, size: Size, scale: number): Relay {
+  const { left, right, person } = layout(size, scale);
+  const start = left.x + 84 * scale;
+  const length = right.x - 84 * scale - start;
   const moving = clamp(length / (230 * scale), 0.8, 2.6);
   const { index, direction, progress, waited } = trip(seconds, moving, HANDOVER);
 
@@ -61,24 +68,21 @@ function carried(seconds: number, size: Size): Relay {
   const sheet: Sheet = {
     x: person.x + direction * 28 * scale,
     y: person.y - (43 + 2 * person.stride * Math.sin(person.phase * 2)) * scale,
-    tilt: direction * (0.1 + 0.08 * Math.sin(person.phase)),
     kind: isQuestion ? "question" : "answer",
   };
   return { left, right, person, sheet, scale };
 }
 
-function direct(seconds: number, size: Size): Relay {
-  const { scale, left, right, person } = layout(size);
+function direct(seconds: number, size: Size, scale: number): Relay {
+  const { left, right, person } = layout(size, scale);
   const { direction, progress, waited } = trip(seconds, FLIGHT, HOLD);
   const [from, to] = direction === 1 ? [left, right] : [right, left];
 
   const flown = progress * FLIGHT;
-  const reach = (agent: Figure, amount: number) => {
-    agent.phase = ARM_FORWARD;
-    agent.stride = 0.7 * Math.sin(clamp(amount, 0, 1) * Math.PI);
-  };
-  reach(from, flown / THROW);
-  reach(to, (flown + waited - FLIGHT + THROW / 2) / THROW);
+  const isThrowing = flown < THROW;
+  const isCatching = Math.abs(flown + waited - FLIGHT) < THROW / 2;
+  if (isThrowing) from.pose = "wave";
+  if (isCatching) to.pose = "wave";
 
   // The one who holds the sheet turns the question into an answer.
   const answered = waited > HOLD / 2;
@@ -88,14 +92,18 @@ function direct(seconds: number, size: Size): Relay {
   const sheet: Sheet = {
     x: start + (end - start) * progress,
     y: from.y - (43 + 4 * progress * (1 - progress) * 72) * scale,
-    tilt: direction * (0.1 + progress * Math.PI * 2),
     kind: isQuestion ? "question" : "answer",
   };
   person.facing = sheet.x < person.x ? -1 : 1;
   return { left, right, person, sheet, scale };
 }
 
-/** Where everyone is at a given time. */
-export function relayAt(seconds: number, mode: RelayMode, size: Size): Relay {
-  return mode === "carried" ? carried(seconds, size) : direct(seconds, size);
+/** Where everyone is at a given time. What they hold follows the scale they are drawn at. */
+export function relayAt(
+  seconds: number,
+  mode: RelayMode,
+  size: Size,
+  scale = relayScale(size),
+): Relay {
+  return mode === "carried" ? carried(seconds, size, scale) : direct(seconds, size, scale);
 }

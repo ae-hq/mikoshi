@@ -161,7 +161,7 @@ test("goes around an obstacle and never stands on it", () => {
 });
 
 test("includes every agent", () => {
-  const agents = new Set(createCrowd(6, SCALE, world).map(({ agent }) => agent));
+  const agents = new Set(createCrowd(6, SCALE, world).map(({ who }) => who));
   expect([...agents].sort()).toEqual(["claude", "codex", "gemini"]);
 });
 

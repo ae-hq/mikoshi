@@ -33,7 +33,7 @@ export function MenuContent({ className, ...props }: MenuContentProps) {
         sideOffset={GAP_WITH_BUTTON}
         collisionPadding={GAP_WITH_SCREEN}
         className={cn(
-          "z-menu max-h-(--radix-dropdown-menu-content-available-height) max-w-72 min-w-44 origin-(--radix-dropdown-menu-content-transform-origin) overflow-y-auto rounded-xl border-line border-border bg-surface p-1.5 text-foreground shadow-overlay outline-none motion-safe:animate-pop-in closed:pointer-events-none! motion-safe:closed:animate-pop-out",
+          "z-menu max-h-(--radix-dropdown-menu-content-available-height) max-w-72 min-w-44 origin-(--radix-dropdown-menu-content-transform-origin) overflow-y-auto border-line border-foreground bg-canvas text-foreground outline-none motion-safe:animate-pop-in closed:pointer-events-none! motion-safe:closed:animate-pop-out",
           className,
         )}
         {...props}

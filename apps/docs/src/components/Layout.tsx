@@ -17,7 +17,7 @@ export function Layout({ path, children }: LayoutProps) {
       <TopBar />
       <Menu path={path} />
       <div className="flex grow gap-12">
-        <aside className="sticky top-16 hidden h-fit w-56 shrink-0 py-10 lg:block">
+        <aside className="sticky top-20 hidden h-fit w-56 shrink-0 py-10 lg:block">
           <Navigation path={path} />
         </aside>
         <div className="flex min-w-0 grow flex-col">

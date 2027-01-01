@@ -5,12 +5,12 @@ import { cn } from "../../lib/cn";
 
 // Phones zoom on a field whose text is smaller than text-base.
 const inputVariants = cva(
-  "w-full min-w-0 interactive rounded-md border-line border-border-strong bg-surface text-foreground placeholder:text-muted-foreground",
+  "interactive w-full min-w-0 border-line border-foreground bg-canvas text-base text-foreground",
   {
     variants: {
       inputSize: {
-        sm: "h-8 px-2.5 text-base sm:text-sm",
-        md: "h-9 px-3 text-base sm:text-sm",
+        sm: "h-9 px-3",
+        md: "h-11.5 px-4",
       },
     },
     defaultVariants: { inputSize: "md" },

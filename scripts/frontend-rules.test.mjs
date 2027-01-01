@@ -76,7 +76,7 @@ const cases = [
     "a shadow",
     ui,
     'export function Badge() { return <span className="shadow-lg" />; }',
-    /Only what floats/,
+    /Nothing has a shadow/,
   ],
   [
     "a line of another width",

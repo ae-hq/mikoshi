@@ -1,11 +1,17 @@
 export { AgentCrowd, type AgentCrowdProps } from "./components/AgentCrowd/AgentCrowd";
 export { AgentFigure, type AgentFigureProps } from "./components/AgentFigure/AgentFigure";
+export { AgentHead, type AgentHeadProps } from "./components/AgentHead/AgentHead";
+export {
+  AgentProcession,
+  type AgentProcessionProps,
+} from "./components/AgentProcession/AgentProcession";
 export { AgentRelay, type AgentRelayProps } from "./components/AgentRelay/AgentRelay";
 export { Alert, type AlertProps } from "./components/Alert/Alert";
 export { Avatar, type AvatarProps } from "./components/Avatar/Avatar";
 export { Badge, type BadgeProps } from "./components/Badge/Badge";
 export { Button, type ButtonProps } from "./components/Button/Button";
 export { ButtonLink, type ButtonLinkProps } from "./components/Button/ButtonLink";
+export { ButtonRow, type ButtonRowProps } from "./components/ButtonRow/ButtonRow";
 export { Card, type CardProps } from "./components/Card/Card";
 export { CardContent, type CardContentProps } from "./components/Card/CardContent";
 export { CardDescription, type CardDescriptionProps } from "./components/Card/CardDescription";
@@ -39,5 +45,7 @@ export { MenuChoices, type MenuChoicesProps } from "./components/Menu/MenuChoice
 export { MenuContent, type MenuContentProps } from "./components/Menu/MenuContent";
 export { MenuItem, type MenuItemProps } from "./components/Menu/MenuItem";
 export { MenuTrigger, type MenuTriggerProps } from "./components/Menu/MenuTrigger";
+export { NotchBox, type NotchBoxProps } from "./components/NotchBox/NotchBox";
 export { Prose, type ProseProps } from "./components/Prose/Prose";
 export { TextLink, type TextLinkProps } from "./components/TextLink/TextLink";
+export { TitleBlock, type TitleBlockProps } from "./components/TitleBlock/TitleBlock";

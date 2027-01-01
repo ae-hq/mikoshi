@@ -5,100 +5,92 @@
  * only chooses its shape and its resting colors. It never styles a state itself,
  * and `make check` refuses one that tries.
  *
- *   hover      a light wash of the color of its own text
- *   pressed    the same wash, and one pixel down, unless it opens a menu or a dialog
- *   focus      a soft ink ring that grows around it
- *   open       the wash stays while its menu or its dialog is open
- *   current    a gray fill and bolder words, for the page people are on
- *   selected   a gray fill and an ink line, for a choice people made
- *   invalid    a red line
- *   disabled   gray on gray, and no line
+ *   hover      black and white swap, except in a field
+ *   pressed    the same, and a little smaller, unless it opens a menu or a dialog
+ *   focus      a line around it, with a gap
+ *   open       stays swapped while its menu or its dialog is open
+ *   current    stays swapped, for the page people are on
+ *   selected   stays swapped, for a choice people made
+ *   invalid    a line twice as thick
+ *   disabled   a dashed line, and no fill
  *   loading    keeps its color, ignores the pointer
  *
  * When several apply, the last one below wins. So every rule keeps the same
  * specificity, and exceptions go in :where().
  */
-@property --wash {
-  syntax: "<percentage>";
-  inherits: false;
-  initial-value: 0%;
-}
-
 @utility interactive {
-  --wash: 0%;
-
   cursor: pointer;
-  background-image: linear-gradient(
-    color-mix(in srgb, currentcolor var(--wash), transparent),
-    color-mix(in srgb, currentcolor var(--wash), transparent)
-  );
-  background-origin: border-box;
-  outline: 0 solid transparent;
-
-  /* Browsers move the ring of a link away from it. */
-  outline-offset: 0;
-  transition-property: --wash, color, background-color, border-color, outline-color;
+  outline: 0 solid var(--color-foreground);
+  outline-offset: var(--state-focus-offset);
+  transition-property: none;
   transition-duration: var(--default-transition-duration);
   transition-timing-function: var(--default-transition-timing-function);
 
   @media (prefers-reduced-motion: no-preference) {
-    transition-property:
-      --wash, color, background-color, border-color, outline-color, outline-width, translate;
+    transition-property: scale;
+  }
+
+  /* Around a solid control, the lines take the color of its fill. */
+  &:where(.solid) {
+    border-color: var(--color-canvas);
+    outline-color: var(--color-canvas);
   }
 
   &:is(input, textarea) {
     cursor: text;
   }
 
-  &:focus-visible {
-    border-color: var(--color-ring);
-    outline: var(--state-focus-ring) solid var(--color-ring);
+  /* An empty field holds a line to fill in, so its example never looks like an answer. */
+  &::placeholder {
+    opacity: 1;
+    color: inherit;
+    text-decoration: underline dashed;
+    text-underline-offset: var(--state-focus-offset);
   }
 
   @media (hover: hover) {
     &:hover:where(:not(input, textarea)) {
-      --wash: var(--state-hover);
-    }
-
-    &:hover:where(input, textarea) {
-      border-color: var(--color-muted-foreground);
+      background-color: var(--color-foreground);
+      color: var(--color-canvas);
     }
   }
 
-  &[aria-expanded="true"] {
-    --wash: var(--state-hover);
+  &:focus-visible {
+    z-index: var(--z-index-raised);
+    outline-width: var(--state-focus-ring);
+
+    /* The items of a menu touch each other, so the line goes inside. */
+    &:where([role^="menuitem"]) {
+      outline-color: var(--color-canvas);
+      outline-offset: calc(-2 * var(--state-focus-ring));
+      background-color: var(--color-foreground);
+      color: var(--color-canvas);
+    }
   }
 
   &:active:where(:not(input, textarea)) {
-    --wash: var(--state-hover);
+    background-color: var(--color-foreground);
+    color: var(--color-canvas);
 
     @media (prefers-reduced-motion: no-preference) {
       &:where(:not([aria-haspopup])) {
-        translate: 0 var(--state-pressed-shift);
+        scale: var(--state-pressed-scale);
       }
     }
   }
 
-  &[aria-current]:where(:not([aria-current="false"])) {
-    background-color: var(--color-tint);
-    color: var(--color-foreground);
-    font-weight: var(--font-weight-semibold);
-  }
+  &:is(
+    [aria-expanded="true"],
+    [aria-pressed="true"],
+    [aria-selected="true"],
+    [aria-checked="true"],
+    [aria-current]:where(:not([aria-current="false"]))
+  ) {
+    background-color: var(--color-foreground);
+    color: var(--color-canvas);
 
-  &:is([aria-pressed="true"], [aria-selected="true"], [aria-checked="true"]) {
-    border-color: var(--color-foreground);
-    background-color: var(--color-tint);
-    color: var(--color-foreground);
-  }
-
-  /* High contrast modes replace colors, so use theirs. */
-  @media (forced-colors: active) {
-    &:is(
-      [aria-pressed="true"],
-      [aria-selected="true"],
-      [aria-checked="true"],
-      [aria-current]:where(:not([aria-current="false"]))
-    ) {
+    /* High contrast modes replace colors, so use theirs. */
+    @media (forced-colors: active) {
       forced-color-adjust: none;
       background-color: Highlight;
       color: HighlightText;
@@ -106,25 +98,26 @@
   }
 
   &[aria-invalid="true"] {
-    border-color: var(--color-danger);
-
-    &:where(:focus-visible) {
-      outline-color: color-mix(in srgb, var(--color-danger) 50%, transparent);
-    }
+    box-shadow: inset 0 0 0 var(--border-width-line) var(--color-foreground);
 
     @media (forced-colors: active) {
-      border-width: calc(3 * var(--border-width-line));
+      border-width: calc(2 * var(--border-width-line));
     }
   }
 
   &:is(:disabled, [aria-disabled="true"], [data-disabled]):where(:not([aria-busy="true"])) {
-    --wash: 0%;
-
-    translate: none;
+    scale: none;
     cursor: not-allowed;
-    border-color: transparent;
-    background-color: var(--color-tint);
-    color: var(--color-disabled);
+    border-style: dashed;
+    border-color: var(--color-foreground);
+    background-color: var(--color-canvas);
+    color: var(--color-foreground);
+
+    &:where(.solid) {
+      border-color: var(--color-canvas);
+      background-color: var(--color-foreground);
+      color: var(--color-canvas);
+    }
 
     @media (forced-colors: active) {
       forced-color-adjust: auto;
@@ -134,9 +127,9 @@
   }
 
   &[aria-busy="true"] {
-    --wash: 0%;
-
-    translate: none;
+    scale: none;
     cursor: progress;
+    background-color: var(--color-canvas);
+    color: var(--color-foreground);
   }
 }

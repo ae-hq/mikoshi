@@ -10,7 +10,7 @@ type MenuProps = {
 export function Menu({ path }: MenuProps) {
   return (
     <details className="lg:hidden">
-      <summary className="flex interactive items-center justify-between rounded-md border-line border-border-strong px-3 py-2 text-sm font-medium">
+      <summary className="interactive flex items-center justify-between border-line border-foreground px-3 py-2">
         All pages
         <Icon name="chevron-down" size="sm" />
       </summary>

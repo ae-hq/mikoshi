@@ -1,64 +1,28 @@
-import { drawFigure, type FigureColors } from "./drawFigure";
-import type { Relay, Sheet } from "./relay";
+import { cellOf, drawFigure } from "./drawFigure";
+import { type Colors, drawSprite } from "./drawSprite";
+import { ANSWER, DROP, QUESTION } from "./festival";
+import type { Relay } from "./relay";
 
-const LINE = 2.7;
-
-/** A sheet of paper with a few lines on it. An answer is in color. */
-function drawSheet(
-  ctx: CanvasRenderingContext2D,
-  { x, y, tilt, kind }: Sheet,
-  scale: number,
-  colors: FigureColors,
-) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(scale, scale);
-  ctx.rotate(tilt);
-  ctx.lineJoin = "round";
-  ctx.lineCap = "round";
-  ctx.strokeStyle = colors.line;
-  ctx.fillStyle = kind === "answer" ? colors.accent : colors.fill;
-  ctx.lineWidth = LINE;
-  ctx.beginPath();
-  ctx.roundRect(-8.5, -11, 17, 22, 2);
-  ctx.fill();
-  ctx.stroke();
-  ctx.lineWidth = 1.8;
-  ctx.beginPath();
-  for (const [row, end] of [
-    [-5, 4],
-    [0, 4],
-    [5, 0],
-  ] as const) {
-    ctx.moveTo(-4, row);
-    ctx.lineTo(end, row);
-  }
-  ctx.stroke();
-  ctx.restore();
-}
-
-/** Drops that fly off the head of someone who runs. */
-function drawSweat(ctx: CanvasRenderingContext2D, { person, scale }: Relay, colors: FigureColors) {
+/** Drops that fly off the head of someone who runs, from the back of the head. */
+function drawSweat(ctx: CanvasRenderingContext2D, { person, scale }: Relay, colors: Colors) {
   const { x, y, facing, phase, stride } = person;
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(scale * facing, scale);
-  ctx.strokeStyle = colors.line;
-  ctx.fillStyle = colors.fill;
-  ctx.lineWidth = 1.8;
-  for (const [index, height] of [-88, -78].entries()) {
+  const cell = cellOf(ctx, scale);
+  for (const [index, height] of [88, 76].entries()) {
     const flight = (phase / (Math.PI * 2) + index / 2) % 1;
-    ctx.globalAlpha = stride * (1 - flight);
-    ctx.beginPath();
-    ctx.ellipse(-25 - flight * 10, height - flight * 5, 3.6, 2.2, 0.4, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    if (stride < 0.5 || flight > 0.7) continue;
+    const place = {
+      x: x - facing * (34 + flight * 12) * scale,
+      y: y - (height + flight * 6) * scale,
+    };
+    drawSprite(ctx, DROP, { ...place, cell, facing }, colors);
   }
-  ctx.restore();
 }
 
-export function drawRelay(ctx: CanvasRenderingContext2D, relay: Relay, colors: FigureColors) {
-  for (const figure of [relay.left, relay.right, relay.person]) drawFigure(ctx, figure, colors);
+export function drawRelay(ctx: CanvasRenderingContext2D, relay: Relay, colors: Colors) {
+  const { left, right, person, sheet, scale } = relay;
+  for (const figure of [left, right, person]) drawFigure(ctx, figure, colors);
   drawSweat(ctx, relay, colors);
-  drawSheet(ctx, relay.sheet, relay.scale, colors);
+  const { x, y, kind } = sheet;
+  const sprite = kind === "answer" ? ANSWER : QUESTION;
+  drawSprite(ctx, sprite, { x, y, cell: cellOf(ctx, scale), hasHalo: true }, colors);
 }

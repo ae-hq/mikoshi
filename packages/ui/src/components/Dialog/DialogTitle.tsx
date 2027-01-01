@@ -6,10 +6,5 @@ import { cn } from "../../lib/cn";
 export type DialogTitleProps = ComponentProps<typeof DialogPrimitive.Title>;
 
 export function DialogTitle({ className, ...props }: DialogTitleProps) {
-  return (
-    <DialogPrimitive.Title
-      className={cn("text-lg font-semibold text-balance", className)}
-      {...props}
-    />
-  );
+  return <DialogPrimitive.Title className={cn("text-xl text-balance", className)} {...props} />;
 }

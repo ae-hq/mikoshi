@@ -5,7 +5,7 @@
 @layer base {
   html {
     /* A title reached by its anchor stays below the top bar. */
-    scroll-padding-top: calc(var(--spacing) * 24);
+    scroll-padding-top: calc(var(--spacing) * 28);
   }
 
   @media (prefers-reduced-motion: no-preference) {

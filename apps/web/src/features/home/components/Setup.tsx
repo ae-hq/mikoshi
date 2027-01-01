@@ -1,5 +1,5 @@
 import { REPOSITORY } from "@mikoshi/site";
-import { ButtonLink, CopyBlock } from "@mikoshi/ui";
+import { ButtonLink, ButtonRow, CopyBlock } from "@mikoshi/ui";
 
 import { Section } from "./Section";
 
@@ -18,14 +18,12 @@ export function Setup() {
           copiedLabel="Copied"
           failedLabel="Could not copy"
         />
-        <div className="flex flex-wrap gap-2">
-          <ButtonLink variant="secondary" href="/docs/getting-started/">
-            Read the docs
+        <ButtonRow>
+          <ButtonLink href="/docs/getting-started/">Read the docs</ButtonLink>
+          <ButtonLink variant="secondary" href={REPOSITORY}>
+            View the source
           </ButtonLink>
-          <ButtonLink variant="ghost" href={REPOSITORY}>
-            View on GitHub
-          </ButtonLink>
-        </div>
+        </ButtonRow>
       </div>
     </Section>
   );
