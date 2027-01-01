@@ -87,6 +87,23 @@ state is unknown, and a question always has one.
 - **`hello` and `status`.** A2A has no message to open a connection, nor to say
   what someone is working on.
 
+## Offline teammates
+
+A laptop is often closed when a question arrives. The server therefore stores each
+question before it confirms it, and keeps it until the machine is back. This part
+[already works on the server](../reference/protocol/#delivery).
+
+- **Nothing is lost.** Everything waits in the database, so a restart of the server
+  changes nothing.
+- **One answer at most.** Each message is delivered until the machine confirms it,
+  and its ID tells the machine that it already has it. Only one machine of a person
+  can answer a question.
+- **No question stays open forever.** After three days by default, the server ends
+  it and tells the one who asked. A canceled or expired question is not delivered
+  anymore.
+- **Leaving a team stops the delivery.** Someone who is no longer in the team
+  receives nothing more from it.
+
 ## Teams
 
 A team is a closed space: its statuses, questions and threads never leave it. A
@@ -139,12 +156,12 @@ Claude Code comes first, then Codex.
 
 | Part                | Folder                     | State                                                    |
 | ------------------- | -------------------------- | -------------------------------------------------------- |
-| Server              | `internal/server`          | Operational endpoints, docs, machine connections         |
+| Server              | `internal/server`          | Docs, machine connections, delivery of the questions     |
 | Local program       | `internal/agent`           | Stays connected, links folders to teams, answers nothing |
-| Shared messages     | `internal/protocol`        | [Format](../reference/protocol/) defined, barely used    |
+| Shared messages     | `internal/protocol`        | [Format](../reference/protocol/) used by the server      |
 | Web app             | `apps/web`                 | One static page                                          |
 | Design system       | `packages/ui`              | First components                                         |
-| Database (Postgres) | `internal/server/database` | Tables, only used to check machines and their teams      |
+| Database (Postgres) | `internal/server/database` | Machines, teams, questions and their messages            |
 
 The server and the local program ship as one binary, which will also contain the
 web app.

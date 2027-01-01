@@ -15,7 +15,6 @@ import (
 	"github.com/madaagain/mikoshi/internal/config"
 	"github.com/madaagain/mikoshi/internal/server"
 	"github.com/madaagain/mikoshi/internal/server/database"
-	"github.com/madaagain/mikoshi/internal/server/database/store"
 	"github.com/madaagain/mikoshi/internal/version"
 )
 
@@ -145,7 +144,7 @@ func serve(ctx context.Context, env Env, _ []string) error {
 	if _, err := fmt.Fprintf(env.Stdout, "Listening on http://localhost:%d\n", cfg.Port); err != nil {
 		return err
 	}
-	return server.Serve(ctx, listener, store.New(pool))
+	return server.Serve(ctx, listener, database.NewStore(pool), cfg.QuestionExpiry)
 }
 
 func connect(ctx context.Context, env Env, _ []string) error {

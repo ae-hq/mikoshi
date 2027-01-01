@@ -24,6 +24,7 @@ import (
 	"github.com/madaagain/mikoshi/internal/memorynet"
 	"github.com/madaagain/mikoshi/internal/protocol"
 	"github.com/madaagain/mikoshi/internal/server"
+	"github.com/madaagain/mikoshi/internal/server/database"
 	"github.com/madaagain/mikoshi/internal/server/database/store"
 )
 
@@ -111,13 +112,19 @@ func (m *machines) FindActiveMachine(_ context.Context, hash []byte) (store.Mach
 	return store.Machine{ID: m.id}, nil
 }
 
+func (*machines) Next(context.Context, store.Machine, bool) (protocol.Message, error) {
+	return protocol.Message{}, database.ErrNoMessage
+}
+
+func (*machines) Expire(context.Context, time.Time) ([]uuid.UUID, error) { return nil, nil }
+
 // serveMikoshi runs the real server until the returned function stops it.
 func (n *network) serveMikoshi(t *testing.T, machines *machines) (stop func()) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
 	listener := n.listen()
 	done := make(chan error, 1)
-	go func() { done <- server.Serve(ctx, listener, machines) }()
+	go func() { done <- server.Serve(ctx, listener, machines, time.Hour) }()
 	return func() {
 		cancel()
 		if err := <-done; err != nil {

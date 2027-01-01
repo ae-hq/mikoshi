@@ -113,8 +113,9 @@ func protocolPage(definitions []protocol.Definition, states []protocol.StateDesc
 	b.WriteString(header("Protocol", "Every message between the server and the local program.", "internal/protocol"))
 	fmt.Fprintf(&b, `
 The server and the local program talk with these messages, over the connection of
-[GET /api/connect](../api/#get-apiconnect). For now, both sides only send
-`+"`hello` and `error`"+`.
+[GET /api/connect](../api/#get-apiconnect). The server handles all of them. For
+now, the local program only sends `+"`hello` and `error`"+`: it asks nothing and answers
+nothing yet.
 
 ## Format
 
@@ -135,6 +136,35 @@ Both sides must use the same version. The receiver must answer any other one wit
 the %s error and close the connection. The side with the lower
 version has to be updated. An `+"`error`"+` is read whatever its version, so each side
 can always know why it was refused.
+
+## Delivery
+
+The server stores every `+"`question`, `detail` and `update`"+` before it confirms it
+with an `+"`ack`"+`. A sender that gets no `+"`ack`"+` sends the same message again, with
+the same ID: it is stored once, and confirmed again.
+
+The server then delivers the message:
+
+- It waits for the machine of the recipient to be online. A question or a detail
+  waits for as long as the question is open, and an answer waits without a limit.
+- Messages leave in order and one at a time. The next one leaves once the machine
+  confirmed the previous one with an `+"`ack`"+`.
+- A message without an `+"`ack`"+` is sent again on the next connection. The machine
+  must recognize its ID, confirm it again, and do nothing else.
+- An `+"`error`"+` about a message counts as an `+"`ack`"+`, so that a message the machine
+  cannot read does not block the others.
+
+A person can have several machines, but only one of them answers a question. It
+goes to the last one that connected, and the first one that confirms it keeps it.
+What follows goes to the same machine, and an answer from another one is refused.
+The answers go to the machine that asked.
+
+A question that nobody answers in time, as set by
+[MIKOSHI_QUESTION_EXPIRY](../environment/), becomes `+"`failed`"+`. The one who asked
+receives this as an `+"`update`"+`. The time counts from the moment the question is
+stored, whatever its state since then. The machine that was answering is not told:
+its answer is refused with `+"`refused_state`"+`. The same happens after a
+cancellation, if the machine never confirmed the question.
 `, protocol.Version, protocol.MaxSize/1024, "`"+protocol.CodeUnsupportedVersion+"`")
 
 	for _, definition := range definitions {

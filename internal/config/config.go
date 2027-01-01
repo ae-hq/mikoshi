@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Variable describes one environment variable.
@@ -42,6 +43,12 @@ var token = Variable{
 	Description: "Secret token of this machine for `mikoshi connect` and `mikoshi use`. Nothing creates tokens yet.",
 }
 
+var questionExpiry = Variable{
+	Name:        "MIKOSHI_QUESTION_EXPIRY",
+	Default:     "72h",
+	Description: "How long a question can stay without an answer before the server ends it, such as 90m or 72h. At least one minute.",
+}
+
 // claudeSession is not one of Variables, because people never set it: Claude Code
 // gives it to the commands that it runs. CLAUDECODE is also in the terminal of some
 // editors, where a person types.
@@ -52,13 +59,14 @@ func RunByAgent(getenv func(string) string) bool { return getenv(claudeSession) 
 
 // Variables lists every environment variable Mikoshi reads.
 func Variables() []Variable {
-	return []Variable{port, databaseURL, serverURL, token}
+	return []Variable{port, databaseURL, questionExpiry, serverURL, token}
 }
 
 // Server holds the environment of the server.
 type Server struct {
-	Port        uint16
-	DatabaseURL string
+	Port           uint16
+	DatabaseURL    string
+	QuestionExpiry time.Duration
 }
 
 // LoadServer reads the configuration through getenv, usually os.Getenv.
@@ -67,7 +75,11 @@ func LoadServer(getenv func(string) string) (Server, error) {
 	if err != nil || parsedPort == 0 {
 		return Server{}, fmt.Errorf("%s must be a port number between 1 and 65535", port.Name)
 	}
-	return Server{Port: uint16(parsedPort), DatabaseURL: databaseURL.value(getenv)}, nil
+	expiry, err := time.ParseDuration(questionExpiry.value(getenv))
+	if err != nil || expiry < time.Minute {
+		return Server{}, fmt.Errorf("%s must be a duration of at least one minute, such as 72h", questionExpiry.Name)
+	}
+	return Server{Port: uint16(parsedPort), DatabaseURL: databaseURL.value(getenv), QuestionExpiry: expiry}, nil
 }
 
 // Agent holds the environment of the local program.

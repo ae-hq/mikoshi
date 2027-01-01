@@ -190,7 +190,7 @@ func startServe(t *testing.T, database Database) (listener *memorynet.Listener, 
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 	done := make(chan error, 1)
-	go func() { done <- Serve(ctx, listener, database) }()
+	go func() { done <- Serve(ctx, listener, database, time.Hour) }()
 	return listener, func() <-chan error { cancel(); return done }
 }
 
@@ -738,7 +738,7 @@ func TestServeClosesTheConnectionsWhenTheListenerFails(t *testing.T) {
 		listener := failingListener{memorynet.Listen()}
 		done := make(chan error, 1)
 		go func() {
-			done <- Serve(t.Context(), listener, &fakeDatabase{tokens: map[string]uuid.UUID{"alice": uuid.New()}})
+			done <- Serve(t.Context(), listener, &fakeDatabase{tokens: map[string]uuid.UUID{"alice": uuid.New()}}, time.Hour)
 		}()
 		raw := pipe(t, listener.Listener)
 		connectRaw(t, raw, "alice")

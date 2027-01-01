@@ -20,20 +20,26 @@ type Machine struct {
 }
 
 type Message struct {
-	ID         uuid.UUID
-	SenderID   *uuid.UUID
-	CreatedAt  time.Time
-	QuestionID uuid.UUID
-	State      string
-	Parts      []byte
+	ID          uuid.UUID
+	SenderID    *uuid.UUID
+	CreatedAt   time.Time
+	QuestionID  uuid.UUID
+	State       string
+	Parts       []byte
+	RecipientID uuid.UUID
+	DeliveredAt *time.Time
 }
 
 type Question struct {
-	ID        uuid.UUID
-	ThreadID  uuid.UUID
-	State     string
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	ID                uuid.UUID
+	ThreadID          uuid.UUID
+	State             string
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+	AskerID           uuid.UUID
+	AnswererID        uuid.UUID
+	AskerMachineID    uuid.UUID
+	AnswererMachineID *uuid.UUID
 }
 
 type Team struct {

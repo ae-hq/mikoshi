@@ -3,6 +3,7 @@ package config
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestLoadServer(t *testing.T) {
@@ -95,6 +96,22 @@ func TestLoadAgent(t *testing.T) {
 			}
 			if err != nil && strings.Contains(err.Error(), secret) {
 				t.Errorf("the secret is in the error: %v", err)
+			}
+		})
+	}
+}
+
+func TestLoadServerReadsTheExpiryOfQuestions(t *testing.T) {
+	for value, want := range map[string]time.Duration{
+		"": 72 * time.Hour, "1m": time.Minute, "36h30m": 36*time.Hour + 30*time.Minute,
+		"59s": 0, "0": 0, "-1h": 0, "3 days": 0, "72": 0,
+	} {
+		t.Run(value, func(t *testing.T) {
+			got, err := LoadServer(func(name string) string {
+				return map[string]string{"MIKOSHI_QUESTION_EXPIRY": value}[name]
+			})
+			if got.QuestionExpiry != want || (err == nil) != (want != 0) {
+				t.Errorf("LoadServer() = %v, %v, want %v", got.QuestionExpiry, err, want)
 			}
 		})
 	}

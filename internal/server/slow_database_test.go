@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
@@ -25,11 +26,11 @@ const (
 	readBuffer = 4096
 )
 
-// slowDatabase takes a time to answer about teams and threads, and gives up when
+// slowDatabase takes a time to answer about teams and to store messages, and gives up when
 // the query is canceled, like Postgres.
 type slowDatabase struct {
 	Database
-	member, thread atomic.Int64
+	member, accept atomic.Int64
 	running, most  atomic.Int64
 	asked          atomic.Int64
 }
@@ -55,11 +56,11 @@ func (s *slowDatabase) IsTeamMember(ctx context.Context, arg store.IsTeamMemberP
 	return s.Database.IsTeamMember(ctx, arg)
 }
 
-func (s *slowDatabase) IsThreadOfAnotherTeam(ctx context.Context, arg store.IsThreadOfAnotherTeamParams) (bool, error) {
-	if err := s.wait(ctx, time.Duration(s.thread.Load())); err != nil {
-		return false, err
+func (s *slowDatabase) Accept(ctx context.Context, from store.Machine, message protocol.Message) (uuid.UUID, error) {
+	if err := s.wait(ctx, time.Duration(s.accept.Load())); err != nil {
+		return uuid.UUID{}, err
 	}
-	return s.Database.IsThreadOfAnotherTeam(ctx, arg)
+	return s.Database.Accept(ctx, from, message)
 }
 
 func newSlowHarness(t *testing.T) (*harness, *slowDatabase) {
@@ -206,6 +207,7 @@ func TestAFloodIsCheckedInOrderAndOneByOne(t *testing.T) {
 		_, raw := h.dial("alice")
 		p := newPeer(raw)
 		slow.member.Store(int64(time.Millisecond))
+		slow.accept.Store(int64(time.Millisecond))
 
 		type refused struct {
 			id   uuid.UUID
@@ -239,10 +241,16 @@ func TestAFloodIsCheckedInOrderAndOneByOne(t *testing.T) {
 	})
 }
 
-// hangs lists the queries of a question that can stay without an answer.
-var hangs = map[string]func(*slowDatabase){
-	"members": func(s *slowDatabase) { s.member.Store(int64(forever)) },
-	"threads": func(s *slowDatabase) { s.thread.Store(int64(forever)) },
+// hangs lists the messages that need a query, which can stay without an answer.
+var hangs = map[string]func(*slowDatabase, uuid.UUID) protocol.Body{
+	"status": func(s *slowDatabase, team uuid.UUID) protocol.Body {
+		s.member.Store(int64(forever))
+		return protocol.Status{Team: team}
+	},
+	"question": func(s *slowDatabase, team uuid.UUID) protocol.Body {
+		s.accept.Store(int64(forever))
+		return ask(team, uuid.New())
+	},
 }
 
 func TestADatabaseThatHangsEndsTheConnection(t *testing.T) {
@@ -254,11 +262,11 @@ func TestADatabaseThatHangsEndsTheConnection(t *testing.T) {
 					team := h.machines.join("alice")
 					_, raw := h.dial("alice")
 					p := newPeer(raw)
-					hang(slow)
+					body := hang(slow, team)
 					// The token is checked during the query.
 					time.Sleep(pingInterval - time.Second)
 					start := time.Now()
-					p.send(t, ask(team, uuid.New()))
+					p.send(t, body)
 					synctest.Wait()
 					if revoke {
 						h.machines.revoke("alice")
@@ -318,8 +326,8 @@ func TestAClientThatLeavesDuringACheck(t *testing.T) {
 	}
 }
 
-// The messages that name no team are not checked, but they must not keep a
-// revoked machine online, nor depend on the queries about teams.
+// The messages of a revoked machine must not keep it online. The ones that name no
+// team do not depend on the queries about teams.
 func TestARevokedOwnerWhoStillSends(t *testing.T) {
 	question := uuid.New()
 	content := []protocol.Part{{Text: "Only for one bank."}}
@@ -362,6 +370,115 @@ func TestARevokedOwnerWhoStillSends(t *testing.T) {
 				}
 				if took := got.at.Sub(start); got.code != revoked.code || took > pingInterval {
 					t.Errorf("closed with %d after %v, want %d after %v at most", got.code, took, revoked.code, pingInterval)
+				}
+			})
+		})
+	}
+}
+
+// hangingDatabase never answers some queries until they are canceled.
+type hangingDatabase struct {
+	Database
+	next, delivered, expire atomic.Bool
+}
+
+func hang(ctx context.Context, hangs *atomic.Bool) error {
+	if !hangs.Load() {
+		return nil
+	}
+	<-ctx.Done()
+	return ctx.Err()
+}
+
+func (d *hangingDatabase) Next(ctx context.Context, to store.Machine, takesQuestions bool) (protocol.Message, error) {
+	if err := hang(ctx, &d.next); err != nil {
+		return protocol.Message{}, err
+	}
+	return d.Database.Next(ctx, to, takesQuestions)
+}
+
+func (d *hangingDatabase) Delivered(ctx context.Context, to store.Machine, message uuid.UUID) error {
+	if err := hang(ctx, &d.delivered); err != nil {
+		return err
+	}
+	return d.Database.Delivered(ctx, to, message)
+}
+
+func (d *hangingDatabase) Expire(ctx context.Context, before time.Time) ([]uuid.UUID, error) {
+	if err := hang(ctx, &d.expire); err != nil {
+		return nil, err
+	}
+	return d.Database.Expire(ctx, before)
+}
+
+func TestADatabaseThatHangsDuringADelivery(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h := newHarness(t)
+		slow := &hangingDatabase{Database: h.machines}
+		h.server.database = slow
+		ids := h.questions(2)
+		slow.next.Store(true)
+		conn, _ := h.dial("bob")
+		received := inbox(conn)
+		time.Sleep(10 * time.Minute)
+		if h.online() != 1 {
+			t.Fatal("the machine is offline because its messages cannot be read")
+		}
+		slow.next.Store(false)
+		time.Sleep(pingInterval + queryTimeout)
+		wantMessage(t, received, ids[0])
+
+		// The confirmation is not stored, so the same message comes back.
+		slow.delivered.Store(true)
+		write(t, conn, protocol.Ack{ReplyTo: ids[0]})
+		time.Sleep(queryTimeout + time.Second)
+		if _, open := <-received; open {
+			t.Error("a message left before the previous one was confirmed")
+		}
+		slow.delivered.Store(false)
+		conn, _ = h.dial("bob")
+		received = inbox(conn)
+		wantMessage(t, received, ids[0])
+		write(t, conn, protocol.Ack{ReplyTo: ids[0]})
+		wantMessage(t, received, ids[1])
+	})
+}
+
+// Some clients never read, and the database does not answer anymore.
+func TestServeStopsInTimeDuringTheDeliveries(t *testing.T) {
+	for name, hangs := range map[string]bool{"clients that never read": false, "a database that hangs": true} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				t.Cleanup(letClientsLeave)
+				machines := &fakeDatabase{tokens: map[string]uuid.UUID{}}
+				slow := &hangingDatabase{Database: machines}
+				slow.next.Store(hangs)
+				slow.expire.Store(hangs)
+				listener, stop := startServe(t, slow)
+				for range 5 {
+					token, person := uuid.New().String(), uuid.New()
+					large := ask(uuid.New(), uuid.New())
+					large.Parts[0].Text = strings.Repeat("a", protocol.MaxSize-1000)
+					machines.mu.Lock()
+					machines.tokens[token] = person
+					machines.store(person, protocol.New(large))
+					machines.mu.Unlock()
+					raw := pipe(t, listener)
+					connectRaw(t, raw, token)
+					if _, _, err := readFrame(raw); err != nil { // The hello.
+						t.Fatal(err)
+					}
+				}
+				synctest.Wait()
+				start := time.Now()
+				if err := <-stop(); err != nil {
+					t.Errorf("Serve() = %v, want nil", err)
+				}
+				if took := time.Since(start); took > shutdownTimeout {
+					t.Errorf("stopped after %v, want %v at most", took, shutdownTimeout)
+				}
+				if got := handlers(); got != 0 {
+					t.Errorf("%d connections still handled after Serve", got)
 				}
 			})
 		})
