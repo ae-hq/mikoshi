@@ -43,6 +43,12 @@ var token = Variable{
 	Description: "Secret token of this machine for `mikoshi connect` and `mikoshi use`. Nothing creates tokens yet.",
 }
 
+var answerTimeout = Variable{
+	Name:        "MIKOSHI_ANSWER_TIMEOUT",
+	Default:     "5m",
+	Description: "How long a copy of a session can take to answer a question, such as 90s or 5m. At least one second. No question starts a copy yet.",
+}
+
 var questionExpiry = Variable{
 	Name:        "MIKOSHI_QUESTION_EXPIRY",
 	Default:     "72h",
@@ -59,7 +65,7 @@ func RunByAgent(getenv func(string) string) bool { return getenv(claudeSession) 
 
 // Variables lists every environment variable Mikoshi reads.
 func Variables() []Variable {
-	return []Variable{port, databaseURL, questionExpiry, serverURL, token}
+	return []Variable{port, databaseURL, questionExpiry, serverURL, token, answerTimeout}
 }
 
 // Server holds the environment of the server.
@@ -86,6 +92,8 @@ func LoadServer(getenv func(string) string) (Server, error) {
 type Agent struct {
 	ServerURL string
 	Token     string
+	// AnswerTimeout is how long a copy of a session can run.
+	AnswerTimeout time.Duration
 }
 
 // LoadAgent reads the configuration through getenv, usually os.Getenv. Its
@@ -105,6 +113,11 @@ func LoadAgent(getenv func(string) string) (Agent, error) {
 	if strings.ContainsFunc(agent.Token, func(r rune) bool { return r <= ' ' || r > '~' }) {
 		return Agent{}, fmt.Errorf("%s must not contain spaces or special characters", token.Name)
 	}
+	timeout, err := time.ParseDuration(answerTimeout.value(getenv))
+	if err != nil || timeout < time.Second {
+		return Agent{}, fmt.Errorf("%s must be a duration of at least one second, such as 5m", answerTimeout.Name)
+	}
+	agent.AnswerTimeout = timeout
 	return agent, nil
 }
 

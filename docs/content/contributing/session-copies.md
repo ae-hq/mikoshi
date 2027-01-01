@@ -5,7 +5,8 @@ description: How a read-only copy of a Claude Code session answers a question, a
 
 Mikoshi is planned around one assumption: a copy of a running Claude Code
 session can answer a question without disturbing the original. This page reports
-the experiments that checked it. Nothing in Mikoshi starts a copy yet.
+the experiments that checked it. `internal/agent/sessioncopy` starts a copy and
+returns its answer, but no question reaches it yet.
 
 **Decision: go, with limits.** The original stays unchanged and a copy can be
 kept from writing, running commands and calling other tools. But a copy knows
@@ -27,8 +28,7 @@ claude --print --resume "$SESSION_ID" --fork-session \
   --permission-mode dontAsk --permission-prompts none \
   --settings '{"permissions":{"deny":["Read(**/.env)","Read(**/.env.*)"]}}' \
   --no-session-persistence \
-  --output-format json \
-  -- "$QUESTION" < /dev/null
+  --output-format json < "$QUESTION_FILE"
 ```
 
 | Option                      | Why it is there                                                                                          |
@@ -41,11 +41,29 @@ claude --print --resume "$SESSION_ID" --fork-session \
 | `--permission-prompts none` | Says that nobody is there to approve anything                                                            |
 | `--settings`                | Blocks secret files, which `--restricted` alone leaves readable                                          |
 | `--no-session-persistence`  | Leaves no transcript of the copy on the disk                                                             |
-| `--`                        | Without it, `--tools` takes the question as the name of a tool                                           |
+
+The question goes through the standard input, where no shell can run a part of it,
+and where the other users of the machine cannot see it. Mikoshi puts a short
+sentence before it, because Claude Code runs a text that starts with `/` as one of
+its commands: a copy asked `/context` answered with its own statistics. A `!` runs
+nothing. An `@` shows a file of the project, with the same limits as the `Read` tool:
+`.env` and a file outside the folder stayed hidden. This was checked on
+31 December 2026 with Claude Code 2.1.358 on Haiku 5.5.
+
+### Limits of each copy
+
+- **Time.** A copy is stopped after five minutes, with the processes of its group.
+  [MIKOSHI_ANSWER_TIMEOUT](../../reference/environment/) changes this limit.
+- **Number.** Two copies run at once on a machine. The next question waits.
+- **Size.** A copy that prints more than 4 MiB is stopped.
+- **Environment.** A copy never receives the `MIKOSHI_` variables, which hold the
+  token of the machine.
+
+On Windows, only Claude Code itself is stopped, not the processes that it started.
 
 ### Supported versions
 
-Require **2.1.349** or later. The write, command, network and read attempts below
+Mikoshi refuses to start a copy with a version older than **2.1.349**. The write, command, network and read attempts below
 were repeated on that version, with the same results.
 
 The oldest version that accepts every option is 2.1.259: 2.1.248 stops on
