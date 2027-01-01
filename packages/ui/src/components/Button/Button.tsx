@@ -1,4 +1,4 @@
-import { type ComponentProps, useId } from "react";
+import { type ComponentProps, type KeyboardEvent, useId } from "react";
 
 import { cn } from "../../lib/cn";
 import { Icon } from "../Icon/Icon";
@@ -26,6 +26,16 @@ export function Button({
   ...props
 }: ButtonProps) {
   const labelId = useId();
+
+  // A key held down presses once. Otherwise a menu or a dialog that gives the focus
+  // back to this button would open again.
+  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (event.repeat && (event.key === "Enter" || event.key === " ")) {
+      if (event.key === "Enter") event.preventDefault();
+      return;
+    }
+    props.onKeyDown?.(event);
+  };
 
   // The button is not disabled while it loads, because it would lose the focus.
   // Canceling the click also stops the form from being sent again. Menus open
@@ -56,6 +66,7 @@ export function Button({
         type={type}
         className={cn(buttonVariants({ variant, size }), className)}
         {...props}
+        onKeyDown={onKeyDown}
         {...(loading && busyProps)}
       >
         {/* The label keeps its place while it is hidden, so the button keeps its size. */}

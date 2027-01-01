@@ -25,6 +25,14 @@ function percentage(name: string): number {
   return Number(value) / 100;
 }
 
+/** How much of a color is in its soft version. */
+function tintOf(name: string): number {
+  const mix = `--color-${name}-soft: color-mix\\(in oklab, var\\(--color-${name}\\) ([\\d.]+)%`;
+  const value = new RegExp(mix).exec(css)?.[1];
+  if (value === undefined) throw new Error(`No soft color token named ${name}`);
+  return Number(value) / 100;
+}
+
 /** Converts OKLCH to linear sRGB, as defined by CSS Color 4. */
 function toLinearRgb({ l, c, h }: Color): number[] {
   const a = c * Math.cos((h * Math.PI) / 180);
@@ -77,14 +85,14 @@ describe.each<Theme>(["light", "dark"])("in %s mode", (theme) => {
     expect(contrast(rgb(text), rgb(background))).toBeGreaterThanOrEqual(AA_TEXT);
   });
 
-  // The tints match the variants of Badge.
   test.each([
-    ["success-text", "success", 0.16],
-    ["pending-text", "pending", 0.18],
-    ["danger-text", "danger", 0.12],
-  ])("%s is readable on its tint", (text, tint, alpha) => {
-    const background = layer(token(tint, theme), alpha, rgb("surface"));
+    ["success-text", "success"],
+    ["pending-text", "pending"],
+    ["danger-text", "danger"],
+  ])("%s is readable on its tint", (text, tint) => {
+    const background = layer(token(tint, theme), tintOf(tint), rgb("surface"));
     expect(contrast(rgb(text), background)).toBeGreaterThanOrEqual(AA_TEXT);
+    expect(contrast(rgb("foreground"), background)).toBeGreaterThanOrEqual(AA_TEXT);
   });
 
   // The wash takes the color of the text of the control. These are the variants of

@@ -19,6 +19,15 @@ test("calls onClick when pressed with the keyboard", async () => {
   expect(onClick).toHaveBeenCalledOnce();
 });
 
+test("presses once when the key is held down", async () => {
+  const onClick = vi.fn();
+  render(<Button onClick={onClick}>Save</Button>);
+
+  await userEvent.tab();
+  await userEvent.keyboard("{Enter>5/}");
+  expect(onClick).toHaveBeenCalledOnce();
+});
+
 test("ignores a second click while it loads, and keeps its name and the focus", async () => {
   const onClick = vi.fn();
   const onSubmit = vi.fn((event: SubmitEvent) => {

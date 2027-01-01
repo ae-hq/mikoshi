@@ -17,7 +17,7 @@ const merge = extendTailwindMerge({
       "divide-x": [{ "divide-x": widths }],
       "divide-y": [{ "divide-y": widths }],
       "font-size": [{ text: ["title", "display"] }],
-      z: [{ z: ["decoration", "dialog"] }],
+      z: [{ z: ["decoration", "dialog", "menu"] }],
     },
   },
 });

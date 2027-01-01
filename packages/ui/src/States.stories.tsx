@@ -1,7 +1,20 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { ReactNode } from "react";
 
-import { Button, ButtonLink, type ButtonProps, Icon, Input, TextLink } from "./index";
+import {
+  Button,
+  ButtonLink,
+  type ButtonProps,
+  Icon,
+  Input,
+  Menu,
+  MenuChoice,
+  MenuChoices,
+  MenuContent,
+  MenuItem,
+  MenuTrigger,
+  TextLink,
+} from "./index";
 
 const meta = {
   parameters: {
@@ -90,7 +103,7 @@ const rows: { name: string; render: (state: State) => ReactNode }[] = [
   { name: "Input", render: inputIn },
 ];
 
-/** Every control in every state it has, in both modes. A new control adds its row here. */
+/** Every control in every state it has, in both modes. A new control adds its row here, or below. */
 export const States: StoryObj = {
   render: () => (
     <>
@@ -127,5 +140,40 @@ export const States: StoryObj = {
         </div>
       ))}
     </>
+  ),
+};
+
+const itemStates = ["rest", "hover", "pressed", "focus", "disabled"] as const;
+
+/** The items of a menu, which only exist in an open one. */
+export const MenuStates: StoryObj = {
+  // A menu opens at the end of the page, outside the story.
+  parameters: { pseudo: { rootSelector: "body" } },
+  render: () => (
+    <div className="flex flex-wrap gap-60 p-8">
+      {(["light", "dark"] as const).map((theme) => (
+        <Menu key={theme} open modal={false}>
+          <MenuTrigger>
+            <Button variant="secondary">{theme}</Button>
+          </MenuTrigger>
+          <MenuContent data-theme={theme}>
+            {itemStates.map((state) => (
+              <div key={state} data-state={state}>
+                <MenuItem disabled={state === "disabled"}>{state}</MenuItem>
+              </div>
+            ))}
+            <MenuChoices value="selected" aria-label="Choices">
+              {[...itemStates, "selected"].map((state) => (
+                <div key={state} data-state={state}>
+                  <MenuChoice value={state} disabled={state === "disabled"}>
+                    {state}
+                  </MenuChoice>
+                </div>
+              ))}
+            </MenuChoices>
+          </MenuContent>
+        </Menu>
+      ))}
+    </div>
   ),
 };

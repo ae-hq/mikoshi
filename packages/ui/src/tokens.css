@@ -34,11 +34,14 @@
   /* Meaning */
   --color-success: light-dark(oklch(0.62 0.15 150), oklch(0.74 0.15 150));
   --color-success-text: light-dark(oklch(0.45 0.1 150), oklch(0.84 0.12 150));
+  --color-success-soft: color-mix(in oklab, var(--color-success) 16%, transparent);
   --color-pending: light-dark(oklch(0.75 0.15 65), oklch(0.8 0.14 70));
   --color-pending-text: light-dark(oklch(0.46 0.1 65), oklch(0.86 0.1 75));
+  --color-pending-soft: color-mix(in oklab, var(--color-pending) 18%, transparent);
   --color-danger: light-dark(oklch(0.5 0.19 27), oklch(0.7 0.17 27));
   --color-danger-text: light-dark(oklch(0.5 0.18 27), oklch(0.82 0.1 27));
   --color-danger-foreground: light-dark(oklch(0.99 0 0), oklch(0.18 0.02 27));
+  --color-danger-soft: color-mix(in oklab, var(--color-danger) 12%, transparent);
 
   /* States: how strong each one is. states.css says what each one does. */
   --state-hover: 10%;
@@ -54,6 +57,7 @@
   /* Layers, from the back to the front. Only what floats has a shadow. */
   --z-index-decoration: 10;
   --z-index-dialog: 20;
+  --z-index-menu: 30;
   --shadow-overlay: 0 16px 40px -12px oklch(0 0 0 / 0.25), 0 4px 12px -4px oklch(0 0 0 / 0.1);
 
   /* The characters are drawings: the same ink on white in both modes */
