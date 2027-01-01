@@ -93,8 +93,9 @@ test-scripts:
 	node --test "scripts/*.test.mjs"
 
 .PHONY: build build-go build-web build-docs
-build: build-web build-docs ## Build the web app, Storybook, the docs, and the binary with the docs inside
-	find internal/docs/site -mindepth 1 ! -name .gitkeep -delete
+build: build-web build-docs ## Build the web app, Storybook, the docs, and the binary with both sites inside
+	find internal/web/site internal/docs/site -mindepth 1 ! -name .gitkeep -delete
+	cp -R apps/web/dist/. internal/web/site/
 	cp -R apps/docs/dist/. internal/docs/site/
 	@$(MAKE) build-go
 build-go:

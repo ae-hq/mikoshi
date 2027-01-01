@@ -12,6 +12,7 @@ import (
 	"uuid"
 
 	"github.com/madaagain/mikoshi/internal/version"
+	"github.com/madaagain/mikoshi/internal/web"
 )
 
 func TestEveryRouteWithAnExampleAnswersJSON(t *testing.T) {
@@ -55,6 +56,39 @@ func TestDocsAreServedUnderTheirPrefix(t *testing.T) {
 	newServer(nil).handler().ServeHTTP(response, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/docs", nil))
 	if got := response.Header().Get("Location"); got != "/docs/" {
 		t.Errorf("/docs redirects to %q, want /docs/", got)
+	}
+}
+
+func TestTheWebAppDoesNotHideTheErrorsOfTheAPI(t *testing.T) {
+	get := func(handler http.Handler, method, path string) *httptest.ResponseRecorder {
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, httptest.NewRequestWithContext(t.Context(), method, path, nil))
+		return response
+	}
+	// The home page, or the message of a binary without the web app: the tests run with both.
+	page := get(web.Handler(), http.MethodGet, "/")
+
+	handler := newServer(&fakeDatabase{}).handler()
+	for _, path := range []string{"/", "/teams/42", "/apiary"} {
+		if got := get(handler, http.MethodGet, path); got.Code != page.Code || got.Body.String() != page.Body.String() {
+			t.Errorf("GET %s = %d %q, want the web app", path, got.Code, got.Body)
+		}
+	}
+	for _, test := range []struct {
+		method, path string
+		status       int
+	}{
+		{http.MethodGet, "/api/", http.StatusNotFound},
+		{http.MethodGet, "/api/nope", http.StatusNotFound},
+		{http.MethodPost, "/api/nope", http.StatusNotFound},
+		{http.MethodGet, "/api/teams/1/threads/2/close", http.StatusMethodNotAllowed},
+		{http.MethodDelete, "/api/teams", http.StatusMethodNotAllowed},
+		{http.MethodPost, "/healthz", http.StatusMethodNotAllowed},
+	} {
+		got := get(handler, test.method, test.path)
+		if got.Code != test.status || got.Body.String() == page.Body.String() {
+			t.Errorf("%s %s = %d %q, want %d", test.method, test.path, got.Code, got.Body, test.status)
+		}
 	}
 }
 

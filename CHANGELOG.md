@@ -15,6 +15,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - The server keeps the connections of machines at `/api/connect`. Nothing creates their tokens yet.
 - `mikoshi connect` keeps a machine connected to the server, and connects again by itself.
 - A web app with a home page that tells what Mikoshi will do, with small animated agents.
+- The server contains the web app and serves it, when it is built with `make build` or with the Dockerfile.
 - A design system, light by default, with a dark mode. The docs share it.
 - A documentation site with a contributing guide, served at `/docs` by the server.
 

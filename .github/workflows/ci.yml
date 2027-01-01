@@ -110,6 +110,7 @@ jobs:
           docker build --tag mikoshi .
           docker run --detach --publish 8080:8080 mikoshi
           node scripts/verify-deployment.mjs "$GITHUB_SHA" http://localhost:8080/version http://localhost:8080/docs/version.json
+          curl --fail --silent --show-error --output /dev/null http://localhost:8080/
 
   security:
     name: Secrets and workflows

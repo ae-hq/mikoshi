@@ -47,7 +47,9 @@ Postgres on port 5480 and creates its tables.
 | `packages/site`     | What the web app and the docs share           |
 | `docs`              | Text of the docs, and guides for maintainers  |
 | `apps/docs`         | Site that shows the docs                      |
+| `internal/web`      | Serves the web app                            |
 | `internal/docs`     | Serves the documentation site at `/docs`      |
+| `internal/site`     | What these two share                          |
 | `scripts`, `tools`  | Checks used by the CI, and the docs generator |
 
 ## Pick an issue or propose an idea
