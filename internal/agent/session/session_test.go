@@ -90,14 +90,14 @@ func fakeClaude(t *testing.T, script string) {
 	t.Setenv("PATH", folder+string(os.PathListSeparator)+"/usr/bin"+string(os.PathListSeparator)+"/bin")
 }
 
-func anywhere(string) bool { return true }
+func anywhere(Session) bool { return true }
 
 func TestActive(t *testing.T) {
 	ours, theirs := t.TempDir(), t.TempDir()
-	inOurs := func(folder string) bool { return folder == ours }
+	inOurs := func(s Session) bool { return s.Folder == ours }
 	tests := map[string]struct {
 		setup  func(m *machine)
-		accept func(string) bool
+		accept func(Session) bool
 		want   uuid.UUID
 	}{
 		"no session": {setup: func(*machine) {}, accept: anywhere},
@@ -321,5 +321,62 @@ func TestTokenIsNotGivenToClaude(t *testing.T) {
 	fakeClaude(t, `[ -z "$MIKOSHI_TOKEN" ] && echo '[]'`)
 	if _, err := (Finder{}).Active(t.Context(), anywhere); !errors.Is(err, ErrNotFound) {
 		t.Errorf("got %v, want ErrNotFound: claude received the token", err)
+	}
+}
+
+func TestTheStartOfAConversation(t *testing.T) {
+	const (
+		title  = `{"type":"custom-title"}`
+		queued = `{"type":"queue-operation","timestamp":"2026-12-30T11:00:00Z"}`
+		early  = `{"type":"user","timestamp":"2026-12-30T09:00:00Z","cwd":"/first"}`
+		late   = `{"type":"user","timestamp":"2026-12-30T10:00:00Z","cwd":"/second"}`
+	)
+	nine := time.Date(2026, 12, 30, 9, 0, 0, 0, time.UTC)
+	for name, test := range map[string]struct {
+		projects []string
+		started  time.Time
+		folder   string
+	}{
+		"resumed, so older than its program":     {[]string{title + "\n" + early + "\n" + late + "\n"}, nine, "/first"},
+		"duplicated, so with a newer line first": {[]string{queued + "\n" + early + "\n"}, nine, "/first"},
+		"a last line without an end":             {[]string{early}, nine, "/first"},
+		"damaged, so maybe older than it seems":  {[]string{early[:40] + "\n" + late + "\n"}, time.Time{}, ""},
+		"damaged in one of two projects":         {[]string{late[:40], early + "\n"}, time.Time{}, ""},
+		"in two projects":                        {[]string{late + "\n", early + "\n"}, nine, "/first"},
+		"no message":                             {[]string{title + "\n" + queued + "\n"}, time.Time{}, ""},
+		"empty":                                  {[]string{""}, time.Time{}, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			m := newMachine(t)
+			m.openWithoutConversation(first.String(), t.TempDir())
+			for i, content := range test.projects {
+				folder := filepath.Join(m.finder.ConfigDir, "projects", fmt.Sprint(i))
+				if err := os.MkdirAll(folder, 0o700); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(folder, first.String()+".jsonl"), []byte(content), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			got, err := m.finder.Find(t.Context(), first)
+			if err != nil || !got.Started.Equal(test.started) || got.FirstFolder != test.folder {
+				t.Errorf("began %v in %q, %v, want %v in %q", got.Started, got.FirstFolder, err, test.started, test.folder)
+			}
+		})
+	}
+}
+
+func TestAConversationThatCannotBeReadDoesNotHideTheOthers(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("root can read everything")
+	}
+	m := newMachine(t)
+	m.open(first, t.TempDir(), now)
+	m.open(second, t.TempDir(), now.Add(-time.Hour))
+	if err := os.Chmod(filepath.Join(m.finder.ConfigDir, "projects", "-a-project", second.String()+".jsonl"), 0); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := m.finder.Find(t.Context(), first); err != nil || got.ID != first {
+		t.Errorf("Find() = %+v, %v, want the session that can be read", got, err)
 	}
 }

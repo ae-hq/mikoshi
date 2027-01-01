@@ -32,6 +32,16 @@ When the connection is lost, it connects again by itself, after a delay that gro
 mikoshi connect
 ```
 
+## mikoshi use
+
+Links the current folder to one of your teams, given by its name or its ID. The link covers the folders under it and the Git worktrees of the repository, and the closest link wins. Without a team, it shows the link of the folder and your teams. With `--remove`, it removes the link.
+
+It reads your teams from the server at `MIKOSHI_SERVER_URL`, with your `MIKOSHI_TOKEN`. It refuses to change a link when Claude Code runs it, so run it yourself. [Work with several teams](../../several-teams/) explains the rules.
+
+```sh
+mikoshi use [<team> | --remove]
+```
+
 ## mikoshi version
 
 Prints the version and the commit this binary was built from.

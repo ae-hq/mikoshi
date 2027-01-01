@@ -15,7 +15,10 @@ import (
 func run(t *testing.T, args ...string) (string, error) {
 	t.Helper()
 	var stdout bytes.Buffer
-	err := Run(t.Context(), args, Env{Stdout: &stdout, Getenv: func(string) string { return "" }})
+	err := Run(t.Context(), args, Env{
+		Stdout: &stdout, Getenv: func(string) string { return "" },
+		Home: func() (string, error) { return t.TempDir(), nil },
+	})
 	return stdout.String(), err
 }
 
@@ -42,7 +45,7 @@ func TestHelpListsEveryCommand(t *testing.T) {
 }
 
 func TestInvalidUsage(t *testing.T) {
-	for _, args := range [][]string{{"nope"}, {"version", "extra"}} {
+	for _, args := range [][]string{{"nope"}, {"version", "extra"}, {"use", "Payments", "Search"}, {"use", "--unknown"}} {
 		if _, err := run(t, args...); !errors.Is(err, ErrUsage) {
 			t.Errorf("Run(%q) = %v, want ErrUsage", args, err)
 		}

@@ -83,34 +83,23 @@ is cut off without one of them.
 type Database interface {
 	// FindActiveMachine returns pgx.ErrNoRows when the token is unknown or revoked.
 	FindActiveMachine(ctx context.Context, tokenHash []byte) (store.Machine, error)
+	ListTeams(ctx context.Context, userID uuid.UUID) ([]store.ListTeamsRow, error)
 	IsTeamMember(ctx context.Context, arg store.IsTeamMemberParams) (bool, error)
 	IsThreadOfAnotherTeam(ctx context.Context, arg store.IsThreadOfAnotherTeamParams) (bool, error)
 }
 
 // connect keeps a machine online until one of the two sides ends the connection.
 func (s *server) connect(w http.ResponseWriter, r *http.Request) {
-	token, ok := bearerToken(r.Header)
+	// Before the check of the token, which can take longer for the older attempt.
+	arrival := s.connections.arrivals.Add(1)
+	machine, hash, ok := s.authenticate(w, r)
 	if !ok {
-		refuseToken(w)
 		return
 	}
-	arrival := s.connections.arrivals.Add(1)
 	// Canceling a query closes its connection to the database, and canceling a read
 	// or a write cuts the WebSocket before the client learns why. Each one has its
 	// own time limit instead.
 	uncanceled := context.WithoutCancel(r.Context())
-	hash := sha256.Sum256([]byte(token))
-	machine, err := s.findMachine(uncanceled, hash[:])
-	if errors.Is(err, pgx.ErrNoRows) {
-		refuseToken(w)
-		return
-	}
-	if err != nil {
-		slog.Error("check the token of a new connection", "error", err)
-		http.Error(w, "the token cannot be checked for now", http.StatusServiceUnavailable)
-		return
-	}
-
 	if !s.connections.enter() {
 		http.Error(w, stopping.reason, http.StatusServiceUnavailable)
 		return
@@ -133,7 +122,7 @@ func (s *server) connect(w http.ResponseWriter, r *http.Request) {
 
 	var loops sync.WaitGroup
 	loops.Go(func() { end(s.receive(uncanceled, connection, machine.UserID)) })
-	loops.Go(func() { end(s.watch(ctx, connection, hash[:])) })
+	loops.Go(func() { end(s.watch(ctx, connection, hash)) })
 	<-ctx.Done()
 	s.connections.remove(machine.ID, connection)
 	connection.close(context.Cause(ctx))
@@ -269,6 +258,28 @@ func (s *server) findMachine(ctx context.Context, tokenHash []byte) (store.Machi
 	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
 	defer cancel()
 	return s.database.FindActiveMachine(ctx, tokenHash)
+}
+
+// authenticate finds the machine that sends a request, and the hash of its token.
+// When it returns false, it has already answered.
+func (s *server) authenticate(w http.ResponseWriter, r *http.Request) (machine store.Machine, hash []byte, ok bool) {
+	token, ok := bearerToken(r.Header)
+	if !ok {
+		refuseToken(w)
+		return store.Machine{}, nil, false
+	}
+	sum := sha256.Sum256([]byte(token))
+	machine, err := s.findMachine(context.WithoutCancel(r.Context()), sum[:])
+	if errors.Is(err, pgx.ErrNoRows) {
+		refuseToken(w)
+		return store.Machine{}, nil, false
+	}
+	if err != nil {
+		slog.Error("check the token of a request", "error", err)
+		http.Error(w, "the token cannot be checked for now", http.StatusServiceUnavailable)
+		return store.Machine{}, nil, false
+	}
+	return machine, sum[:], true
 }
 
 // bearerToken reads the only place where a token is accepted.

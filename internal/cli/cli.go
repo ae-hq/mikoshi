@@ -26,15 +26,19 @@ var ErrUsage = errors.New("invalid usage")
 type Env struct {
 	Stdout io.Writer
 	Getenv func(string) string
+	// Home returns the home folder of the person who runs the command.
+	Home func() (string, error)
 }
 
 // Command is one subcommand. The CLI reference in the docs and the help text
 // are both generated from Commands.
 type Command struct {
-	Name        string
+	Name string
+	// Arguments is empty when the command takes none.
+	Arguments   string
 	Summary     string
 	Description string
-	run         func(ctx context.Context, env Env) error
+	run         func(ctx context.Context, env Env, args []string) error
 }
 
 // Commands lists every subcommand.
@@ -62,6 +66,18 @@ func Commands() []Command {
 			run: connect,
 		},
 		{
+			Name:      "use",
+			Arguments: "[<team> | --remove]",
+			Summary:   "Choose the team of this folder.",
+			Description: "Links the current folder to one of your teams, given by its name or its ID. " +
+				"The link covers the folders under it and the Git worktrees of the repository, and the closest link wins. " +
+				"Without a team, it shows the link of the folder and your teams. With `--remove`, it removes the link.\n\n" +
+				"It reads your teams from the server at `MIKOSHI_SERVER_URL`, with your `MIKOSHI_TOKEN`. " +
+				"It refuses to change a link when Claude Code runs it, so run it yourself. " +
+				"[Work with several teams](../../several-teams/) explains the rules.",
+			run: use,
+		},
+		{
 			Name:        "version",
 			Summary:     "Print the version and commit.",
 			Description: "Prints the version and the commit this binary was built from.",
@@ -83,10 +99,10 @@ func Run(ctx context.Context, args []string, env Env) error {
 		if command.Name != name {
 			continue
 		}
-		if len(args) > 1 {
+		if len(args) > 1 && command.Arguments == "" {
 			return fmt.Errorf("%w: %s takes no arguments", ErrUsage, name)
 		}
-		return command.run(ctx, env)
+		return command.run(ctx, env, args[1:])
 	}
 	return fmt.Errorf("%w: unknown command %q, run \"mikoshi help\"", ErrUsage, name)
 }
@@ -104,12 +120,12 @@ func printHelp(w io.Writer) error {
 	return err
 }
 
-func printVersion(_ context.Context, env Env) error {
+func printVersion(_ context.Context, env Env, _ []string) error {
 	_, err := fmt.Fprintln(env.Stdout, version.Get())
 	return err
 }
 
-func serve(ctx context.Context, env Env) error {
+func serve(ctx context.Context, env Env, _ []string) error {
 	cfg, err := config.LoadServer(env.Getenv)
 	if err != nil {
 		return err
@@ -132,7 +148,7 @@ func serve(ctx context.Context, env Env) error {
 	return server.Serve(ctx, listener, store.New(pool))
 }
 
-func connect(ctx context.Context, env Env) error {
+func connect(ctx context.Context, env Env, _ []string) error {
 	cfg, err := config.LoadAgent(env.Getenv)
 	if err != nil {
 		return err
@@ -140,14 +156,18 @@ func connect(ctx context.Context, env Env) error {
 	if _, err := fmt.Fprintf(env.Stdout, "Connecting to %s\n", cfg.ServerURL); err != nil {
 		return err
 	}
-	err = agent.Program{ServerURL: cfg.ServerURL, Token: cfg.Token}.Run(ctx)
+	return explainToken(agent.Program{ServerURL: cfg.ServerURL, Token: cfg.Token}.Run(ctx))
+}
+
+// explainToken says what to do when the server refuses the token.
+func explainToken(err error) error {
 	if errors.Is(err, agent.ErrTokenRefused) {
-		return fmt.Errorf("%w. Set MIKOSHI_TOKEN to a valid token, then run \"mikoshi connect\" again", err)
+		return fmt.Errorf("%w. Set MIKOSHI_TOKEN to a valid token, then try again", err)
 	}
 	return err
 }
 
-func migrate(ctx context.Context, env Env) error {
+func migrate(ctx context.Context, env Env, _ []string) error {
 	cfg, err := config.LoadServer(env.Getenv)
 	if err != nil {
 		return err

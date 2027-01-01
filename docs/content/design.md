@@ -103,7 +103,8 @@ The folder decides the team, not the agent:
 
 This works in both directions: a question from one team is never answered by a
 session that works for another. It has a limit: a session that has read files of
-two teams can mix them.
+two teams can mix them. [Work with several teams](../several-teams/) describes the
+links, which already exist.
 
 Each question and each status names its team, and the server checks every time
 that the sender is still in it. It answers the same thing for a team that does not
@@ -136,14 +137,14 @@ Claude Code comes first, then Codex.
 
 ## Parts
 
-| Part                | Folder                     | State                                                 |
-| ------------------- | -------------------------- | ----------------------------------------------------- |
-| Server              | `internal/server`          | Operational endpoints, docs, machine connections      |
-| Local program       | `internal/agent`           | Stays connected to the server, answers nothing yet    |
-| Shared messages     | `internal/protocol`        | [Format](../reference/protocol/) defined, barely used |
-| Web app             | `apps/web`                 | One static page                                       |
-| Design system       | `packages/ui`              | First components                                      |
-| Database (Postgres) | `internal/server/database` | Tables, only used to check machines and their teams   |
+| Part                | Folder                     | State                                                    |
+| ------------------- | -------------------------- | -------------------------------------------------------- |
+| Server              | `internal/server`          | Operational endpoints, docs, machine connections         |
+| Local program       | `internal/agent`           | Stays connected, links folders to teams, answers nothing |
+| Shared messages     | `internal/protocol`        | [Format](../reference/protocol/) defined, barely used    |
+| Web app             | `apps/web`                 | One static page                                          |
+| Design system       | `packages/ui`              | First components                                         |
+| Database (Postgres) | `internal/server/database` | Tables, only used to check machines and their teams      |
 
 The server and the local program ship as one binary, which will also contain the
 web app.

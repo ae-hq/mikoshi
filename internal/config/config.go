@@ -34,13 +34,21 @@ var databaseURL = Variable{
 
 var serverURL = Variable{
 	Name:        "MIKOSHI_SERVER_URL",
-	Description: "Address of the server for `mikoshi connect`, for example https://mikoshi.example.com. It must use HTTPS, except on the same machine.",
+	Description: "Address of the server for `mikoshi connect` and `mikoshi use`, for example https://mikoshi.example.com. It must use HTTPS, except on the same machine.",
 }
 
 var token = Variable{
 	Name:        "MIKOSHI_TOKEN",
-	Description: "Secret token of this machine for `mikoshi connect`. Nothing creates tokens yet.",
+	Description: "Secret token of this machine for `mikoshi connect` and `mikoshi use`. Nothing creates tokens yet.",
 }
+
+// claudeSession is not one of Variables, because people never set it: Claude Code
+// gives it to the commands that it runs. CLAUDECODE is also in the terminal of some
+// editors, where a person types.
+const claudeSession = "CLAUDE_CODE_SESSION_ID"
+
+// RunByAgent tells whether an agent runs this command.
+func RunByAgent(getenv func(string) string) bool { return getenv(claudeSession) != "" }
 
 // Variables lists every environment variable Mikoshi reads.
 func Variables() []Variable {

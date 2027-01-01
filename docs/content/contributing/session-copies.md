@@ -75,6 +75,14 @@ These sessions are left out:
   `--no-session-persistence` leaves no conversation.
 - **A session whose folder was deleted.**
 
+It also reads when and where a conversation began, which decides
+[the team of a session](../../several-teams/#which-sessions-apply). `claude agents`
+only gives the start of the program, which is later when a session was resumed. So
+this comes from the first message in the transcript, whose format is not documented.
+A session that does not say it belongs to no team. A duplicated session repeats the
+messages of its original with their dates, checked on 31 December 2026 with
+Claude Code 2.1.358.
+
 The rule cannot tell who is at work. A session that runs alone in a loop can be
 newer than the one its owner types in, and a session that waits for a subagent
 looks inactive.

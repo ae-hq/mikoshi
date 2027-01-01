@@ -70,6 +70,18 @@ func (f *fakeDatabase) IsThreadOfAnotherTeam(_ context.Context, thread store.IsT
 	return exists && team != thread.TeamID, f.err
 }
 
+func (f *fakeDatabase) ListTeams(_ context.Context, person uuid.UUID) ([]store.ListTeamsRow, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var teams []store.ListTeamsRow
+	for member := range f.members {
+		if member.UserID == person {
+			teams = append(teams, store.ListTeamsRow{ID: member.TeamID, Name: "Payments"})
+		}
+	}
+	return teams, f.err
+}
+
 // join adds the owner of a token to a new team, and returns the ID of the team.
 func (f *fakeDatabase) join(token string) uuid.UUID {
 	f.mu.Lock()
@@ -697,6 +709,12 @@ func TestServeWithTheDatabase(t *testing.T) {
 			t.Errorf("%s token: status = %d, %v, want 401", name, got, err)
 		}
 	}
+	response, err := http.DefaultClient.Do(teamsRequest(t, "http://"+listener.Addr().String(), valid))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = response.Body.Close() }()
+	wantTeams(t, response, protocol.Team{ID: team, Name: "Payments"})
 	conn := dial(t, url, valid, http.DefaultClient)
 	write(t, conn, protocol.Status{Team: team})
 	write(t, conn, ask(team, uuid.New()))

@@ -65,6 +65,14 @@ func Routes() []Route {
 			Details: connectDetails,
 			handler: (*server).connect,
 		},
+		{
+			Method:   http.MethodGet,
+			Path:     protocol.TeamsPath,
+			Summary:  "Lists the teams of the owner of a machine.",
+			Details:  teamsDetails,
+			Response: protocol.Teams{Teams: []protocol.Team{{ID: uuid.MustParse("0197a3c2-8d40-7f16-b7c5-2e9f4a6b8d03"), Name: "Payments"}}},
+			handler:  (*server).teams,
+		},
 	}
 }
 
