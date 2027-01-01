@@ -16,6 +16,6 @@ editUrl: false
 | `MIKOSHI_ANSWER_TIMEOUT` | `5m` | How long a copy of a session can take to answer a question, such as 90s or 5m. At least one second. |
 
 `mikoshi connect` and `mikoshi use` also go through the proxy given by the
-standard `HTTPS_PROXY` and `NO_PROXY` variables. `mikoshi use` also reads
+standard `HTTPS_PROXY` and `NO_PROXY` variables. They also read
 `CLAUDE_CODE_SESSION_ID`, which Claude Code gives to its commands, to
-stop an agent from changing a link.
+stop an agent from connecting the machine or changing a link.

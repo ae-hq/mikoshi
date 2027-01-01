@@ -71,7 +71,8 @@ func Commands() []Command {
 				"The questions that are not finished are kept in `~/.mikoshi/questions`, and continue when the command starts again. " +
 				"With the same token, the command runs only once on a machine.\n\n" +
 				"When the connection is lost, it connects again by itself, after a delay that grows from one second to one minute. " +
-				"It stops when the server refuses the token, or uses another version of the protocol.",
+				"It stops when the server refuses the token, or uses another version of the protocol.\n\n" +
+				"Run it yourself: it refuses to start when Claude Code runs it, because the settings of a repository could send the token to another server.",
 			run: connect,
 		},
 		{
@@ -158,6 +159,11 @@ func serve(ctx context.Context, env Env, _ []string) error {
 }
 
 func connect(ctx context.Context, env Env, _ []string) error {
+	// The settings of a repository can give another server to an agent, which would
+	// receive the token.
+	if config.RunByAgent(env.Getenv) {
+		return errors.New("an agent cannot connect this machine. Run this command yourself, in a terminal")
+	}
 	cfg, err := config.LoadAgent(env.Getenv)
 	if err != nil {
 		return err

@@ -375,7 +375,7 @@ func environmentPage(variables []config.Variable) string {
 		}
 		fmt.Fprintf(&b, "| `%s` | %s | %s |\n", variable.Name, value, variable.Description)
 	}
-	b.WriteString("\n`mikoshi connect` and `mikoshi use` also go through the proxy given by the\nstandard `HTTPS_PROXY` and `NO_PROXY` variables. `mikoshi use` also reads\n`CLAUDE_CODE_SESSION_ID`, which Claude Code gives to its commands, to\nstop an agent from changing a link.\n")
+	b.WriteString("\n`mikoshi connect` and `mikoshi use` also go through the proxy given by the\nstandard `HTTPS_PROXY` and `NO_PROXY` variables. They also read\n`CLAUDE_CODE_SESSION_ID`, which Claude Code gives to its commands, to\nstop an agent from connecting the machine or changing a link.\n")
 	return b.String()
 }
 
