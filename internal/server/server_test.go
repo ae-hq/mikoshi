@@ -18,7 +18,7 @@ import (
 func TestEveryRouteWithAnExampleAnswersJSON(t *testing.T) {
 	database := &fakeDatabase{tokens: map[string]uuid.UUID{"alice": uuid.New()}}
 	names := strings.NewReplacer("{team}", database.join("alice").String(), "{thread}", uuid.New().String())
-	handler := newServer(database).handler()
+	handler := newServer(database, Settings{}).handler()
 	for _, route := range Routes() {
 		if route.Response == nil {
 			continue
@@ -27,6 +27,7 @@ func TestEveryRouteWithAnExampleAnswersJSON(t *testing.T) {
 			response := httptest.NewRecorder()
 			request := httptest.NewRequestWithContext(t.Context(), route.Method, names.Replace(route.Path), nil)
 			request.Header.Set("Authorization", "Bearer alice")
+			request.Header.Set("Cookie", sessionCookie+"=alice")
 			handler.ServeHTTP(response, request)
 			if response.Code != http.StatusOK {
 				t.Errorf("status = %d, want %d", response.Code, http.StatusOK)
@@ -40,7 +41,7 @@ func TestEveryRouteWithAnExampleAnswersJSON(t *testing.T) {
 
 func TestVersionMatchesTheBuild(t *testing.T) {
 	response := httptest.NewRecorder()
-	newServer(nil).handler().ServeHTTP(response, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/version", nil))
+	newServer(nil, Settings{}).handler().ServeHTTP(response, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/version", nil))
 
 	var got version.Info
 	if err := json.Unmarshal(response.Body.Bytes(), &got); err != nil {
@@ -53,7 +54,7 @@ func TestVersionMatchesTheBuild(t *testing.T) {
 
 func TestDocsAreServedUnderTheirPrefix(t *testing.T) {
 	response := httptest.NewRecorder()
-	newServer(nil).handler().ServeHTTP(response, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/docs", nil))
+	newServer(nil, Settings{}).handler().ServeHTTP(response, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/docs", nil))
 	if got := response.Header().Get("Location"); got != "/docs/" {
 		t.Errorf("/docs redirects to %q, want /docs/", got)
 	}
@@ -68,7 +69,7 @@ func TestTheWebAppDoesNotHideTheErrorsOfTheAPI(t *testing.T) {
 	// The home page, or the message of a binary without the web app: the tests run with both.
 	page := get(web.Handler(), http.MethodGet, "/")
 
-	handler := newServer(&fakeDatabase{}).handler()
+	handler := newServer(&fakeDatabase{}, Settings{}).handler()
 	for _, path := range []string{"/", "/teams/42", "/apiary"} {
 		if got := get(handler, http.MethodGet, path); got.Code != page.Code || got.Body.String() != page.Body.String() {
 			t.Errorf("GET %s = %d %q, want the web app", path, got.Code, got.Body)
@@ -100,7 +101,7 @@ func TestServeStopsWhenTheContextIsCanceled(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
-	go func() { done <- Serve(ctx, listener, &fakeDatabase{}, time.Hour) }()
+	go func() { done <- Serve(ctx, listener, &fakeDatabase{}, Settings{QuestionExpiry: time.Hour}) }()
 
 	cancel()
 	select {

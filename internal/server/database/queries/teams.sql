@@ -1,6 +1,3 @@
--- name: CreateUser :one
-insert into users (username) values ($1) returning *;
-
 -- name: CreateTeam :one
 insert into teams (name) values ($1) returning *;
 

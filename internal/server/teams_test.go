@@ -39,7 +39,7 @@ func TestAMachineOnlySeesTheTeamsOfItsOwner(t *testing.T) {
 	database := &fakeDatabase{tokens: map[string]uuid.UUID{"alice": uuid.New(), "bob": uuid.New(), "carol": uuid.New()}}
 	alices := database.join("alice")
 	database.join("bob")
-	handler := newServer(database).handler()
+	handler := newServer(database, Settings{}).handler()
 	get := func(token string) *httptest.ResponseRecorder {
 		recorder := httptest.NewRecorder()
 		handler.ServeHTTP(recorder, teamsRequest(t, "", token))
@@ -63,7 +63,7 @@ func TestTheTeammatesOfATeam(t *testing.T) {
 	database := &fakeDatabase{tokens: map[string]uuid.UUID{"alice": uuid.New(), "bob": uuid.New(), "carol": uuid.New()}}
 	team := database.join("alice")
 	database.members[store.IsTeamMemberParams{TeamID: team, UserID: database.tokens["bob"]}] = true
-	s := newServer(database)
+	s := newServer(database, Settings{})
 	get := func(token, path string) *httptest.ResponseRecorder {
 		t.Helper()
 		request := teamsRequest(t, "", token)

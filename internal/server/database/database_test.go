@@ -57,7 +57,7 @@ func TestMigrationsApplyAndRollBack(t *testing.T) {
 		t.Fatal("no migration was applied to an empty database")
 	}
 	conn := connect(t, address)
-	want := []string{"machines", "messages", "questions", "team_members", "teams", "threads", "users"}
+	want := []string{"machines", "messages", "questions", "sessions", "sign_ins", "team_members", "teams", "threads", "users"}
 	if got := tables(t, conn); !reflect.DeepEqual(got, want) {
 		t.Errorf("tables = %v, want %v", got, want)
 	}
@@ -134,9 +134,9 @@ func newFixture(t *testing.T) fixture {
 			t.Fatal(err)
 		}
 	}
-	f.alice, err = f.store.CreateUser(ctx, "alice")
+	f.alice, err = f.store.CreateUser(ctx, store.CreateUserParams{Username: "alice", Email: "alice@example.com"})
 	check()
-	f.bob, err = f.store.CreateUser(ctx, "bob")
+	f.bob, err = f.store.CreateUser(ctx, store.CreateUserParams{Username: "bob", Email: "bob@example.com"})
 	check()
 	f.team, err = f.store.CreateTeam(ctx, "Payments")
 	check()
@@ -241,7 +241,7 @@ func TestConstraintsProtectTheData(t *testing.T) {
 		check      = "23514"
 	)
 	f := newFixture(t)
-	stranger, err := f.store.CreateUser(t.Context(), "mallory")
+	stranger, err := f.store.CreateUser(t.Context(), store.CreateUserParams{Username: "mallory", Email: "mallory@example.com"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -259,8 +259,8 @@ func TestConstraintsProtectTheData(t *testing.T) {
 		sql  string
 		args []any
 	}{
-		"user without a name":            {check, "insert into users (username) values (' ')", nil},
-		"same name in other letters":     {unique, "insert into users (username) values ('Alice')", nil},
+		"user without a name":            {check, "insert into users (username, email) values (' ', 'eve@example.com')", nil},
+		"same name in other letters":     {unique, "insert into users (username, email) values ('Alice', 'eve@example.com')", nil},
 		"team without a name":            {check, "insert into teams (name) values ('')", nil},
 		"team with a long name":          {check, "insert into teams (name) values ($1)", []any{strings.Repeat("a", 81)}},
 		"member of no team":              {foreignKey, addMember, []any{id, f.bob.ID, "member"}},

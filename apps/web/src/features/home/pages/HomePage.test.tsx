@@ -29,11 +29,16 @@ test("explains the problem, the characters, the use and the setup, in this order
   ]);
 });
 
-test("only links to the docs and to the source code", () => {
+test("only links to the docs, to the source code and to the sign-in page", () => {
   render(<HomePage />);
   const links = screen.getAllByRole("link").map((link) => link.getAttribute("href"));
   expect(new Set(links)).toEqual(
-    new Set(["https://github.com/madaagain/mikoshi", "/docs/", "/docs/getting-started/"]),
+    new Set([
+      "https://github.com/madaagain/mikoshi",
+      "/docs/",
+      "/docs/getting-started/",
+      "/sign-in",
+    ]),
   );
 });
 

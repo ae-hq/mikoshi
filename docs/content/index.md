@@ -5,8 +5,8 @@ description: Mikoshi is an open source project that aims to let the agents of a 
 
 > **There is nothing to use yet.** What exists today is a server, a local program
 > that answers questions with a copy of your session,
-> [commands](reference/cli/) that ask them, and a home page. But nobody can sign in
-> or create a team yet. The
+> [commands](reference/cli/) that ask them, and a web app where you can
+> [sign in](sign-in/). But nobody can create a team yet. The
 > [roadmap](https://github.com/madaagain/mikoshi/milestones) lists what comes next.
 
 Every server built with `make build` or with the Dockerfile serves these docs at

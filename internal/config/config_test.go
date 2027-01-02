@@ -134,3 +134,52 @@ func TestLoadServerReadsTheExpiryOfQuestions(t *testing.T) {
 		})
 	}
 }
+
+func TestAPublicServerMustSendItsCodes(t *testing.T) {
+	const key, from, public = "re_s3cret", "Mikoshi <login@example.com>", "https://mikoshi.example.com"
+	tests := map[string]struct {
+		public, key, from string
+		wantLocal         bool
+		wantErr           string
+	}{
+		"nothing":                   {wantLocal: true},
+		"this machine":              {public: "http://localhost:5173", wantLocal: true},
+		"this machine, with emails": {public: "http://127.0.0.1:8080", key: key, from: from, wantLocal: true},
+		"public":                    {public: public, key: key, from: from},
+		"public with a slash":       {public: public + "/", key: key, from: "login@example.com"},
+
+		"public without emails":        {public: public, wantErr: "RESEND_API_KEY"},
+		"public without a key":         {public: public, from: from, wantErr: "RESEND_API_KEY"},
+		"public without a sender":      {public: public, key: key, wantErr: "MIKOSHI_EMAIL_FROM"},
+		"key without a sender":         {key: key, wantErr: "MIKOSHI_EMAIL_FROM"},
+		"sender without a key":         {from: from, wantErr: "RESEND_API_KEY"},
+		"sender that is not one":       {key: key, from: "Mikoshi", wantErr: "MIKOSHI_EMAIL_FROM"},
+		"key with a new line":          {key: key + "\n", from: from, wantErr: "RESEND_API_KEY"},
+		"public without encryption":    {public: "http://mikoshi.example.com", key: key, from: from, wantErr: "HTTPS"},
+		"name like localhost":          {public: "http://localhost.example.com", key: key, from: from, wantErr: "HTTPS"},
+		"every interface":              {public: "http://0.0.0.0:8080", wantErr: "HTTPS"},
+		"public with a path":           {public: public + "/mikoshi", key: key, from: from, wantErr: "path"},
+		"public address without https": {public: "mikoshi.example.com", key: key, from: from, wantErr: "MIKOSHI_PUBLIC_URL"},
+	}
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			got, err := LoadServer(func(name string) string {
+				return map[string]string{
+					"PORT": "3000", "MIKOSHI_PUBLIC_URL": test.public, "RESEND_API_KEY": test.key, "MIKOSHI_EMAIL_FROM": test.from,
+				}[name]
+			})
+			if test.wantErr == "" {
+				if err != nil || got.IsLocal != test.wantLocal {
+					t.Errorf("LoadServer() = %+v, %v, want local %v", got, err, test.wantLocal)
+				}
+				if test.public == "" && got.PublicURL.String() != "http://localhost:3000" {
+					t.Errorf("PublicURL = %v, want the port of the server", got.PublicURL.String())
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), test.wantErr) || strings.Contains(err.Error(), "s3cret") {
+				t.Errorf("error = %v, want %q and no secret", err, test.wantErr)
+			}
+		})
+	}
+}

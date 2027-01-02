@@ -59,7 +59,9 @@ func newWorld(t *testing.T) *world {
 		t.Fatal(err)
 	}
 	w := &world{t: t, store: database.NewStore(pool), address: "http://" + listener.Addr().String()}
-	w.background(func(ctx context.Context) error { return server.Serve(ctx, listener, w.store, time.Hour) })
+	w.background(func(ctx context.Context) error {
+		return server.Serve(ctx, listener, w.store, server.Settings{QuestionExpiry: time.Hour})
+	})
 	return w
 }
 
@@ -101,7 +103,7 @@ type person struct {
 
 func (w *world) person(name string) *person {
 	w.t.Helper()
-	user, err := w.store.CreateUser(w.t.Context(), name)
+	user, err := w.store.CreateUser(w.t.Context(), store.CreateUserParams{Username: name, Email: name + "@example.com"})
 	if err != nil {
 		w.t.Fatal(err)
 	}

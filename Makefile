@@ -27,7 +27,7 @@ dev: ## Run the server, the web app and the docs
 dev-server:
 	@set -a; if [ -f .env ]; then . ./.env; fi; exec go run ./cmd/mikoshi serve
 dev-web:
-	@pnpm --filter @mikoshi/web dev
+	@set -a; if [ -f .env ]; then . ./.env; fi; exec pnpm --filter @mikoshi/web dev
 
 .PHONY: db postgres
 db: postgres ## Start Postgres and update its tables
